@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>อัปเดตสต๊อก — Simple v2.1 (Loyverse → TikTok/Shopee)</title>
+  <!-- ใช้ไลบรารีเท่าที่จำเป็น -->
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-populate@1.21.0/browser/xlsx-populate.min.js"></script>
+  <style>
+    :root{--bg:#0c1220;--fg:#e8eef9;--muted:#9fb3d2;--card:#121a2d;--accent:#4da3ff;--ok:#2ecc71;--err:#ff5a5a}
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,Segoe UI,Roboto,Arial}
+    header{padding:16px 18px;border-bottom:1px solid #22314d}
+    h1{margin:0;font-size:18px}
+    .wrap{max-width:820px;margin:20px auto;padding:0 16px}
+    .card{background:var(--card);border:1px solid #243454;border-radius:14px;padding:16px;margin:12px 0}
+    .row{display:flex;gap:12px;flex-wrap:wrap}
+    .col{flex:1 1 260px}
+    label{display:block;margin-bottom:6px;color:var(--muted);font-weight:600}
+    input[type=file],select{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #2a3b5d;background:#0f1a2e;color:var(--fg)}
+    .btn{display:inline-block;padding:10px 14px;border-radius:10px;border:1px solid #2a3b5d;background:#14223a;color:#fff;font-weight:700;cursor:pointer}
+    .btn.primary{background:var(--accent);border-color:#2f7ad3}
+    .muted{color:var(--muted)}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    #log>div{margin:4px 0}
+    .ok{color:var(--ok)} .err{color:var(--err)}
+  </style>
+</head>
+<body>
+<header>
+  <h1>อัปเดตสต๊อก — Simple v2.1 (Preserve Excel Format)</h1>
+  <div class="muted">แก้ไขเฉพาะตัวเลขสต๊อก • คงฟอร์แมต/ชีตซ่อน/คอลัมน์ซ่อนเหมือนเดิม • รองรับ .xlsx (ไม่มีมาโคร)</div>
+</header>
+
+<div class="wrap">
+  <div class="card">
+    <div class="row">
+      <div class="col">
+        <label>📤 Loyverse (.csv)</label>
+        <input type="file" id="loy" accept=".csv" />
+      </div>
+      <div class="col">
+        <label>🎯 แพลตฟอร์มปลายทาง</label>
+        <select id="platform">
+          <option value="tiktok">TikTok</option>
+          <option value="shopee">Shopee</option>
+        </select>
+      </div>
+      <div class="col">
+        <label>📥 ไฟล์เทมเพลตปลายทาง (.xlsx)</label>
+        <input type="file" id="xlsx" accept=".xlsx" />
+      </div>
+    </div>
+
+    <div style="margin-top:12px" class="row">
+      <button class="btn primary" id="btn_run">🚀 อัปเดตตอนนี้</button>
+    </div>
+    <div id="log" style="margin-top:10px"></div>
+  </div>
+
+  <div class="card">
+    <b>คอลัมน์ที่ใช้ (ตายตัว):</b>
+    <ul>
+      <li>Loyverse CSV → <span class="mono">SKU</span> และคอลัมน์สต๊อกแรกที่ขึ้นต้นคำว่า <span class="mono">In stock [</span></li>
+      <li>TikTok XLSX → <span class="mono">SKU ของผู้ขาย</span> และ <span class="mono">ปริมาณ</span></li>
+      <li>Shopee XLSX → <span class="mono">Parent SKU</span> และ <span class="mono">คลัง</span></li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const $ = (q)=>document.querySelector(q);
+const logEl = $('#log');
+function log(msg, cls=""){ const d=document.createElement('div'); d.className=cls; d.innerHTML=msg; logEl.prepend(d); }
+function fmt(n){return new Intl.NumberFormat('th-TH').format(n)}
+
+async function readFileAsText(file){
+  return new Promise((res, rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsText(file, 'utf-8'); });
+}
+
+function normalizeSKU(v){ if(v==null) return ""; let s=(""+v).trim(); if(s.endsWith('.0')) s=s.slice(0,-2); return s; }
+function parseIntSafe(v){ if(v==null||v==="") return 0; const s=(""+v).toString().replace(/[,\s]/g,""); const n=parseInt(s,10); return isNaN(n)?0:n; }
+
+function detectLoyStockColumn(columns){
+  return columns.find(c=>/^In stock \[/i.test((c||'').toString().trim())) || null;
+}
+
+async function buildLoyverseMap(file){
+  const csv = await readFileAsText(file);
+  return new Promise((resolve, reject)=>{
+    Papa.parse(csv,{
+      header:true, skipEmptyLines:true,
+      complete: (res)=>{
+        const rows = res.data||[]; if(!rows.length) return reject(new Error('CSV ว่าง'));
+        const cols = Object.keys(rows[0]);
+        const skuCol = 'SKU';
+        const stockCol = detectLoyStockColumn(cols);
+        if(!stockCol) return reject(new Error('หา Column สต๊อกใน Loyverse ไม่พบ (ต้องมีหัวคอลัมน์ขึ้นต้น In stock [ )'));
+        const map=new Map();
+        rows.forEach(r=>{ const k=normalizeSKU(r[skuCol]); if(!k) return; const q=parseIntSafe(r[stockCol]); if(!isNaN(q)) map.set(k,q); });
+        resolve({map, rows:rows.length, stockCol});
+      },
+      error: (e)=>reject(e)
+    });
+  });
+}
+
+function findHeaderRowAndCols(sheet, skuHeader, qtyHeader){
+  const MAX_R=10, MAX_C=200;
+  for(let r=1;r<=MAX_R;r++){
+    let skuCol=null, qtyCol=null;
+    for(let c=1;c<=MAX_C;c++){
+      const val = sheet.cell(r,c).value();
+      if(val==null) continue; const v=(""+val).trim();
+      if(v===skuHeader) skuCol=c; if(v===qtyHeader) qtyCol=c;
+      if(skuCol && qtyCol) return {headerRow:r, skuCol, qtyCol};
+    }
+  }
+  return null;
+}
+
+function updateSheet(sheet, pos, stockMap){
+  const {headerRow, skuCol, qtyCol} = pos; let updated=0, matched=0, blanks=0;
+  const MAX_ROWS = 50000; let gap=0;
+  for(let r=headerRow+1;r<=MAX_ROWS;r++){
+    const raw = sheet.cell(r, skuCol).value();
+    const k = normalizeSKU(raw);
+    if(!k){ blanks++; gap++; if(gap>500) break; continue; }
+    gap=0;
+    if(stockMap.has(k)){ matched++; sheet.cell(r, qtyCol).value(Number(stockMap.get(k))); updated++; }
+  }
+  return {updated, matched, blanks};
+}
+
+async function run(){
+  logEl.innerHTML='';
+  const loy = $('#loy').files[0]; const xlsx = $('#xlsx').files[0]; const pf = $('#platform').value;
+  if(!loy || !xlsx){ log('❗ กรุณาเลือกไฟล์ให้ครบ (CSV + XLSX)', 'err'); return; }
+
+  const skuHeader = (pf==='tiktok') ? 'SKU ของผู้ขาย' : 'Parent SKU';
+  const qtyHeader = (pf==='tiktok') ? 'ปริมาณ' : 'คลัง';
+
+  try{
+    log('⏳ อ่าน Loyverse...');
+    const {map, rows, stockCol} = await buildLoyverseMap(loy);
+    log(`✅ Loyverse: ${fmt(rows)} แถว • ใช้คอลัมน์สต๊อก <span class="mono">${stockCol}</span>`);
+
+    log('📖 เปิดไฟล์ Excel (.xlsx)...');
+    const ab = await xlsx.arrayBuffer();
+    const wb = await XlsxPopulate.fromDataAsync(ab);
+
+    let chosen=null, sheetName='';
+    wb.sheets().some(sh=>{ const p=findHeaderRowAndCols(sh, skuHeader, qtyHeader); if(p){ chosen={sh,p}; sheetName=sh.name(); return true; } return false; });
+    if(!chosen) { log(`❌ ไม่พบหัวคอลัมน์ในไฟล์ .xlsx (SKU='${skuHeader}', QTY='${qtyHeader}')`, 'err'); return; }
+
+    const {updated, matched, blanks} = updateSheet(chosen.sh, chosen.p, map);
+    const outName = (pf==='tiktok') ? 'TikTok_Updated.xlsx' : 'Shopee_Updated.xlsx';
+    const blob = await wb.outputAsync('blob');
+    const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=outName; a.click(); setTimeout(()=>URL.revokeObjectURL(url), 12000);
+
+    log(`🎉 เสร็จสิ้น • ชีต: <b>${sheetName}</b> • อัปเดต <b>${fmt(updated)}</b> แถว • พบตรงกัน <b>${fmt(matched)}</b> • ช่อง SKU ว่าง <b>${fmt(blanks)}</b>`);
+  }catch(err){
+    console.error(err); log(`❌ เกิดข้อผิดพลาด: <span class="mono">${err && err.message ? err.message : err}</span>`, 'err');
+  }
+}
+
+$('#btn_run').addEventListener('click', run);
+</script>
+</body>
+</html>
