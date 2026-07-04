@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>อัปเดตสต๊อก — Simple v2.1 (Loyverse → TikTok/Shopee)</title>
+  <title>อัปเดตสต๊อก — Auto v3.0 (Loyverse → TikTok/Shopee)</title>
   <!-- ใช้ไลบรารีเท่าที่จำเป็น -->
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx-populate@1.21.0/browser/xlsx-populate.min.js"></script>
   <style>
-    :root{--bg:#0c1220;--fg:#e8eef9;--muted:#9fb3d2;--card:#121a2d;--accent:#4da3ff;--ok:#2ecc71;--err:#ff5a5a}
+    :root{--bg:#0c1220;--fg:#e8eef9;--muted:#9fb3d2;--card:#121a2d;--accent:#4da3ff;--ok:#2ecc71;--warn:#f1c40f;--err:#ff5a5a}
     *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,Segoe UI,Roboto,Arial}
     header{padding:16px 18px;border-bottom:1px solid #22314d}
     h1{margin:0;font-size:18px}
@@ -20,25 +20,46 @@
     input[type=file],select{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #2a3b5d;background:#0f1a2e;color:var(--fg)}
     .btn{display:inline-block;padding:10px 14px;border-radius:10px;border:1px solid #2a3b5d;background:#14223a;color:#fff;font-weight:700;cursor:pointer}
     .btn.primary{background:var(--accent);border-color:#2f7ad3}
+    .btn.small{padding:6px 10px;font-size:12px;font-weight:600}
     .muted{color:var(--muted)}
     .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+    .status{margin-top:8px;padding:10px 12px;border-radius:10px;background:#0f1a2e;border:1px solid #2a3b5d}
+    .status.ok{border-color:var(--ok)}
+    .status.warn{border-color:var(--warn)}
+    .status.err{border-color:var(--err)}
     #log>div{margin:4px 0}
-    .ok{color:var(--ok)} .err{color:var(--err)}
+    .ok{color:var(--ok)} .warn{color:var(--warn)} .err{color:var(--err)}
+    details{margin-top:10px}
+    summary{cursor:pointer;color:var(--muted);font-weight:600}
   </style>
 </head>
 <body>
 <header>
-  <h1>อัปเดตสต๊อก — Simple v2.1 (Preserve Excel Format)</h1>
-  <div class="muted">แก้ไขเฉพาะตัวเลขสต๊อก • คงฟอร์แมต/ชีตซ่อน/คอลัมน์ซ่อนเหมือนเดิม • รองรับ .xlsx (ไม่มีมาโคร)</div>
+  <h1>อัปเดตสต๊อก — Auto v3.0</h1>
+  <div class="muted">โหลดสต๊อกล่าสุดจาก GitHub อัตโนมัติ • จำเทมเพลตล่าสุดของแต่ละแพลตฟอร์ม • คงฟอร์แมต Excel เหมือนเดิม</div>
 </header>
 
 <div class="wrap">
+
+  <!-- ส่วนที่ 1: ข้อมูลสต๊อก Loyverse -->
+  <div class="card">
+    <label>📊 ข้อมูลสต๊อก Loyverse</label>
+    <div id="loy_status" class="status">⏳ กำลังโหลดข้อมูลล่าสุดจาก GitHub...</div>
+    <div style="margin-top:8px">
+      <button class="btn small" id="btn_refresh">🔄 โหลดใหม่</button>
+    </div>
+    <details>
+      <summary>อัปโหลด CSV เอง (กรณีข้อมูลอัตโนมัติไม่อัปเดต)</summary>
+      <div style="margin-top:8px">
+        <input type="file" id="loy" accept=".csv" />
+        <div class="muted" style="margin-top:4px">ถ้าเลือกไฟล์ตรงนี้ ระบบจะใช้ไฟล์นี้แทนข้อมูลอัตโนมัติ</div>
+      </div>
+    </details>
+  </div>
+
+  <!-- ส่วนที่ 2: แพลตฟอร์ม + เทมเพลต -->
   <div class="card">
     <div class="row">
-      <div class="col">
-        <label>📤 Loyverse (.csv)</label>
-        <input type="file" id="loy" accept=".csv" />
-      </div>
       <div class="col">
         <label>🎯 แพลตฟอร์มปลายทาง</label>
         <select id="platform">
@@ -51,10 +72,12 @@
         <input type="file" id="xlsx" accept=".xlsx" />
       </div>
     </div>
+    <div id="tpl_status" class="status" style="display:none"></div>
+  </div>
 
-    <div style="margin-top:12px" class="row">
-      <button class="btn primary" id="btn_run">🚀 อัปเดตตอนนี้</button>
-    </div>
+  <!-- ส่วนที่ 3: รัน -->
+  <div class="card">
+    <button class="btn primary" id="btn_run">🚀 อัปเดตตอนนี้</button>
     <div id="log" style="margin-top:10px"></div>
   </div>
 
@@ -74,6 +97,130 @@ const logEl = $('#log');
 function log(msg, cls=""){ const d=document.createElement('div'); d.className=cls; d.innerHTML=msg; logEl.prepend(d); }
 function fmt(n){return new Intl.NumberFormat('th-TH').format(n)}
 
+// ===== แหล่งข้อมูลอัตโนมัติ (repo public ที่รับ CSV จาก Loyverse ทุกวัน) =====
+const DATA_RAW_BASE = 'https://raw.githubusercontent.com/kjakkrid1992-tech/loyverse-export-public/main/data';
+const PROBE_DAYS = 7; // ไล่หาไฟล์รายวันย้อนหลังสูงสุดกี่วัน
+
+// วันที่ปัจจุบันตามเวลาไทย (คืนค่า {y,m,d})
+function bangkokToday(){
+  const p = new Intl.DateTimeFormat('en-CA', {timeZone:'Asia/Bangkok', year:'numeric', month:'2-digit', day:'2-digit'}).format(new Date());
+  const [y,m,d] = p.split('-').map(Number);
+  return {y,m,d};
+}
+function dateKey(y,m,d){ return `${y}${String(m).padStart(2,'0')}${String(d).padStart(2,'0')}`; }
+function thaiDate(y,m,d){
+  return new Intl.DateTimeFormat('th-TH', {timeZone:'Asia/Bangkok', year:'numeric', month:'long', day:'numeric'}).format(new Date(Date.UTC(y,m-1,d,12)));
+}
+
+// สถานะข้อมูลอัตโนมัติ
+let autoData = null; // {text, dateKey|null, dateLabel, fresh}
+
+async function fetchAutoCSV(){
+  const st = $('#loy_status');
+  st.className = 'status';
+  st.innerHTML = '⏳ กำลังโหลดข้อมูลล่าสุดจาก GitHub...';
+  autoData = null;
+  const bust = 't=' + Date.now();
+  const today = bangkokToday();
+  const todayKey = dateKey(today.y, today.m, today.d);
+
+  // ไล่หาไฟล์รายวันจากวันนี้ย้อนหลัง เพื่อให้รู้ "วันที่ของข้อมูล" แน่นอน
+  for(let i=0;i<PROBE_DAYS;i++){
+    const dt = new Date(Date.UTC(today.y, today.m-1, today.d - i, 12));
+    const y=dt.getUTCFullYear(), m=dt.getUTCMonth()+1, d=dt.getUTCDate();
+    const key = dateKey(y,m,d);
+    try{
+      const res = await fetch(`${DATA_RAW_BASE}/loyverse-price-${key}.csv?${bust}`);
+      if(!res.ok) continue;
+      const text = await res.text();
+      const fresh = (key === todayKey);
+      autoData = {text, dateKey:key, dateLabel: thaiDate(y,m,d), fresh};
+      break;
+    }catch(e){ /* ลองวันถัดไป */ }
+  }
+
+  // fallback: ใช้ไฟล์ latest (ไม่รู้วันที่)
+  if(!autoData){
+    try{
+      const res = await fetch(`${DATA_RAW_BASE}/loyverse-price-latest.csv?${bust}`);
+      if(res.ok){
+        const text = await res.text();
+        autoData = {text, dateKey:null, dateLabel:'ไม่ทราบวันที่', fresh:false};
+      }
+    }catch(e){ /* โหลดไม่ได้เลย */ }
+  }
+
+  if(!autoData){
+    st.className = 'status err';
+    st.innerHTML = '❌ โหลดข้อมูลอัตโนมัติไม่สำเร็จ — กรุณาอัปโหลดไฟล์ CSV เองด้านล่าง';
+    return;
+  }
+  if(autoData.fresh){
+    st.className = 'status ok';
+    st.innerHTML = `✅ ข้อมูลล่าสุด: <b>${autoData.dateLabel}</b> (วันนี้)`;
+  }else{
+    st.className = 'status warn';
+    st.innerHTML = `⚠️ ข้อมูลอัตโนมัติล่าสุดคือ <b>${autoData.dateLabel}</b> — ยังไม่ใช่ของวันนี้ อาจเกิดจากระบบส่งไฟล์ยังไม่ทำงาน แนะนำอัปโหลด CSV เองถ้าต้องการข้อมูลล่าสุด`;
+  }
+}
+
+// ===== จำเทมเพลต .xlsx ของแต่ละแพลตฟอร์มไว้ในเครื่อง (IndexedDB) =====
+function idb(){
+  return new Promise((res, rej)=>{
+    const rq = indexedDB.open('stock-updater', 1);
+    rq.onupgradeneeded = ()=>rq.result.createObjectStore('templates');
+    rq.onsuccess = ()=>res(rq.result);
+    rq.onerror = ()=>rej(rq.error);
+  });
+}
+async function saveTemplate(pf, name, buf){
+  const db = await idb();
+  return new Promise((res, rej)=>{
+    const tx = db.transaction('templates','readwrite');
+    tx.objectStore('templates').put({name, savedAt:Date.now(), buf}, pf);
+    tx.oncomplete = ()=>res(); tx.onerror = ()=>rej(tx.error);
+  });
+}
+async function loadTemplate(pf){
+  const db = await idb();
+  return new Promise((res, rej)=>{
+    const rq = db.transaction('templates').objectStore('templates').get(pf);
+    rq.onsuccess = ()=>res(rq.result || null); rq.onerror = ()=>rej(rq.error);
+  });
+}
+async function deleteTemplate(pf){
+  const db = await idb();
+  return new Promise((res, rej)=>{
+    const tx = db.transaction('templates','readwrite');
+    tx.objectStore('templates').delete(pf);
+    tx.oncomplete = ()=>res(); tx.onerror = ()=>rej(tx.error);
+  });
+}
+
+async function refreshTemplateStatus(){
+  const pf = $('#platform').value;
+  const st = $('#tpl_status');
+  const picked = $('#xlsx').files[0];
+  let saved = null;
+  try{ saved = await loadTemplate(pf); }catch(e){}
+  if(picked){
+    st.style.display = '';
+    st.className = 'status ok';
+    st.innerHTML = `📄 จะใช้ไฟล์ที่เลือกใหม่: <b>${picked.name}</b> (และบันทึกไว้ใช้ครั้งถัดไปเมื่ออัปเดตสำเร็จ)`;
+  }else if(saved){
+    const when = new Intl.DateTimeFormat('th-TH', {timeZone:'Asia/Bangkok', dateStyle:'medium', timeStyle:'short'}).format(new Date(saved.savedAt));
+    st.style.display = '';
+    st.className = 'status ok';
+    st.innerHTML = `💾 มีเทมเพลตที่บันทึกไว้: <b>${saved.name}</b> (บันทึกเมื่อ ${when}) — ไม่ต้องเลือกไฟล์ใหม่ถ้ารายการสินค้าไม่เปลี่ยน <button class="btn small" id="btn_del_tpl" style="margin-left:8px">🗑 ลบ</button>`;
+    $('#btn_del_tpl').addEventListener('click', async ()=>{ await deleteTemplate(pf); refreshTemplateStatus(); });
+  }else{
+    st.style.display = '';
+    st.className = 'status warn';
+    st.innerHTML = `ยังไม่มีเทมเพลตที่บันทึกไว้สำหรับแพลตฟอร์มนี้ — กรุณาเลือกไฟล์ .xlsx`;
+  }
+}
+
+// ===== Logic เดิม: จับคู่ SKU และเขียนสต๊อกลง Excel =====
 async function readFileAsText(file){
   return new Promise((res, rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsText(file, 'utf-8'); });
 }
@@ -85,10 +232,9 @@ function detectLoyStockColumn(columns){
   return columns.find(c=>/^In stock \[/i.test((c||'').toString().trim())) || null;
 }
 
-async function buildLoyverseMap(file){
-  const csv = await readFileAsText(file);
+async function buildLoyverseMap(csvText){
   return new Promise((resolve, reject)=>{
-    Papa.parse(csv,{
+    Papa.parse(csvText,{
       header:true, skipEmptyLines:true,
       complete: (res)=>{
         const rows = res.data||[]; if(!rows.length) return reject(new Error('CSV ว่าง'));
@@ -132,21 +278,50 @@ function updateSheet(sheet, pos, stockMap){
   return {updated, matched, blanks};
 }
 
+// ===== รัน =====
 async function run(){
   logEl.innerHTML='';
-  const loy = $('#loy').files[0]; const xlsx = $('#xlsx').files[0]; const pf = $('#platform').value;
-  if(!loy || !xlsx){ log('❗ กรุณาเลือกไฟล์ให้ครบ (CSV + XLSX)', 'err'); return; }
-
+  const pf = $('#platform').value;
   const skuHeader = (pf==='tiktok') ? 'SKU ของผู้ขาย' : 'Parent SKU';
   const qtyHeader = (pf==='tiktok') ? 'ปริมาณ' : 'คลัง';
 
   try{
-    log('⏳ อ่าน Loyverse...');
-    const {map, rows, stockCol} = await buildLoyverseMap(loy);
+    // 1) แหล่ง CSV: ไฟล์ที่อัปโหลดเอง > ข้อมูลอัตโนมัติ
+    let csvText;
+    const manualCsv = $('#loy').files[0];
+    if(manualCsv){
+      log(`📤 ใช้ CSV ที่อัปโหลดเอง: <span class="mono">${manualCsv.name}</span>`);
+      csvText = await readFileAsText(manualCsv);
+    }else if(autoData){
+      if(autoData.fresh){
+        log(`📊 ใช้ข้อมูลอัตโนมัติ (${autoData.dateLabel})`);
+      }else{
+        log(`⚠️ ใช้ข้อมูลอัตโนมัติของ <b>${autoData.dateLabel}</b> ซึ่งไม่ใช่ของวันนี้`, 'warn');
+      }
+      csvText = autoData.text;
+    }else{
+      log('❗ ไม่มีข้อมูลสต๊อก — โหลดอัตโนมัติไม่สำเร็จ กรุณาอัปโหลดไฟล์ CSV เอง', 'err');
+      return;
+    }
+
+    log('⏳ อ่านข้อมูล Loyverse...');
+    const {map, rows, stockCol} = await buildLoyverseMap(csvText);
     log(`✅ Loyverse: ${fmt(rows)} แถว • ใช้คอลัมน์สต๊อก <span class="mono">${stockCol}</span>`);
 
+    // 2) แหล่งเทมเพลต: ไฟล์ที่เลือกใหม่ > เทมเพลตที่บันทึกไว้
+    let ab, tplName, pickedNew = false;
+    const manualXlsx = $('#xlsx').files[0];
+    if(manualXlsx){
+      ab = await manualXlsx.arrayBuffer(); tplName = manualXlsx.name; pickedNew = true;
+      log(`📥 ใช้เทมเพลตที่เลือกใหม่: <span class="mono">${tplName}</span>`);
+    }else{
+      const saved = await loadTemplate(pf);
+      if(!saved){ log('❗ กรุณาเลือกไฟล์เทมเพลต .xlsx (ยังไม่มีเทมเพลตที่บันทึกไว้สำหรับแพลตฟอร์มนี้)', 'err'); return; }
+      ab = saved.buf; tplName = saved.name;
+      log(`💾 ใช้เทมเพลตที่บันทึกไว้: <span class="mono">${tplName}</span>`);
+    }
+
     log('📖 เปิดไฟล์ Excel (.xlsx)...');
-    const ab = await xlsx.arrayBuffer();
     const wb = await XlsxPopulate.fromDataAsync(ab);
 
     let chosen=null, sheetName='';
@@ -158,6 +333,12 @@ async function run(){
     const blob = await wb.outputAsync('blob');
     const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=outName; a.click(); setTimeout(()=>URL.revokeObjectURL(url), 12000);
 
+    // อัปเดตสำเร็จ → บันทึกเทมเพลตที่เลือกใหม่ไว้ใช้ครั้งถัดไป
+    if(pickedNew){
+      try{ await saveTemplate(pf, tplName, ab); log('💾 บันทึกเทมเพลตนี้ไว้ใช้ครั้งถัดไปแล้ว'); refreshTemplateStatus(); }
+      catch(e){ log('⚠️ บันทึกเทมเพลตไว้ใช้ครั้งถัดไปไม่สำเร็จ (ไม่กระทบไฟล์ผลลัพธ์)', 'warn'); }
+    }
+
     log(`🎉 เสร็จสิ้น • ชีต: <b>${sheetName}</b> • อัปเดต <b>${fmt(updated)}</b> แถว • พบตรงกัน <b>${fmt(matched)}</b> • ช่อง SKU ว่าง <b>${fmt(blanks)}</b>`);
   }catch(err){
     console.error(err); log(`❌ เกิดข้อผิดพลาด: <span class="mono">${err && err.message ? err.message : err}</span>`, 'err');
@@ -165,6 +346,12 @@ async function run(){
 }
 
 $('#btn_run').addEventListener('click', run);
+$('#btn_refresh').addEventListener('click', fetchAutoCSV);
+$('#platform').addEventListener('change', refreshTemplateStatus);
+$('#xlsx').addEventListener('change', refreshTemplateStatus);
+
+fetchAutoCSV();
+refreshTemplateStatus();
 </script>
 </body>
 </html>
