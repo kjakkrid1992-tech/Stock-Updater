@@ -39,8 +39,21 @@
 <section class="card" aria-label="TikTok Shop">
   <strong>TikTok Shop · โหมดจำลอง</strong>
   <p>ตรวจยอดตามคลังเทียบกับข้อมูล Loyverse ล่าสุด โดยไม่มีการแก้ไขสต๊อก</p>
-  <a style="color:#65e5cf;text-decoration:underline" target="_blank" rel="noopener noreferrer"
-     href="https://asia-southeast1-cost-calculator-app-ca65c.cloudfunctions.net/tiktokPreview">เชื่อมต่อร้านและตรวจยอด ↗</a>
+  <span id="stockPreview">กำลังเตรียมการเชื่อมต่อ Cloudflare</span>
+  <script>
+  {
+    const workerURL = '';
+    if (/^https:\/\/mamee-stock-preview\.[a-z0-9-]+\.workers\.dev$/.test(workerURL)) {
+      const link = document.createElement('a');
+      link.href = workerURL;
+      link.rel = 'noopener noreferrer';
+      link.target = '_blank';
+      link.style.color = '#65e5cf';
+      link.textContent = 'เชื่อมต่อร้านและตรวจยอด ↗';
+      document.getElementById('stockPreview').replaceWith(link);
+    }
+  }
+  </script>
 </section>
   <div class="muted">เลือก CSV บนเครื่อง • จำเทมเพลตเดิมได้ • ไม่ส่งยอดเข้า TikTok หรือ Shopee โดยตรง</div>
 </header>
