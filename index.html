@@ -40,6 +40,22 @@
 </header>
 
 <div class="wrap">
+  <section class="card" aria-label="สถานะ TikTok">
+    <div class="row" style="align-items:center;justify-content:space-between">
+      <strong>TikTok Shop · ตรวจอัตโนมัติ</strong>
+      <button class="btn small" id="refreshStock">ตรวจอีกครั้ง</button>
+    </div>
+    <div role="status" class="status" id="staffHealth">กำลังอ่านสถานะ…</div>
+    <div class="muted" id="staffTime"></div>
+    <div class="muted">โหมดจำลอง · ยังไม่แก้ยอดจริง · ทำงาน Shopee ได้ตามปกติ</div>
+    <details>
+      <summary>สุ่มตรวจ 3 SKU จากไฟล์ Loyverse</summary>
+      <p>เลือก CSV ล่าสุดในช่องด้านล่าง แล้วเทียบกับยอดใน TikTok Seller Center และสินค้าจริง หากยอดขายออนไลน์เกินเพดานหรือมีออเดอร์รอตัด POS ให้แจ้งเจ้าของร้าน</p>
+      <button class="btn small" id="sampleStock">สุ่มจาก CSV</button>
+      <div id="samples" role="status" style="white-space:pre-line;overflow-wrap:anywhere;margin-top:8px"></div>
+      <small class="muted">สุ่มจาก POS ทั้งร้าน บางรหัสอาจไม่มีขายใน TikTok · เพดานหักสำรอง 2 ชิ้น ยังไม่หักออเดอร์ค้าง ห้ามเติมยอดตามเพดาน</small>
+    </details>
+  </section>
 
   <!-- ส่วนที่ 1: ข้อมูลสต๊อก Loyverse -->
   <div class="card">
@@ -276,6 +292,60 @@ $('#platform').addEventListener('change', refreshTemplateStatus);
 $('#xlsx').addEventListener('change', refreshTemplateStatus);
 
 refreshTemplateStatus();
+</script>
+<script>
+(()=>{
+  const get=id=>document.getElementById(id)
+  const states={
+    ok:['ok','ตรวจเรียบร้อย · ไม่พบรายการที่ต้องตรวจเพิ่ม'],
+    review:['warn','ระบบตรวจสำเร็จ · มีรายการควรลดหรือเทียบไม่ได้ ให้แจ้งเจ้าของร้าน'],
+    pending:['warn','กำลังเทียบยอด · รอสักครู่แล้วตรวจอีกครั้ง'],
+    error:['err','ตรวจไม่สำเร็จ · แจ้งเจ้าของร้าน'],
+    stale:['err','ไม่มีผลสดใน 60 นาที · แจ้งเจ้าของร้าน'],
+    off:['muted','นอกรอบตรวจ · รอข้อมูลรอบถัดไป'],
+    offline:['err','อ่านสถานะไม่ได้ · ตรวจอินเทอร์เน็ตแล้วลองใหม่ หากยังไม่ได้ให้แจ้งเจ้าของร้าน']
+  }
+  const refresh=get('refreshStock')
+  async function check(){
+    if(refresh.disabled)return
+    refresh.disabled=true
+    let state='offline',time=''
+    try{
+      const res=await fetch('https://mamee-stock-preview.tiktok-preview.workers.dev/staff-status',
+        {cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000)})
+      if(!res.ok)throw Error()
+      const {status,at}=await res.json()
+      if(!Object.hasOwn(states,status))throw Error()
+      if(at)time='ข้อมูล ณ '+new Date(at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'short',timeStyle:'short'})+' น. (ไทย)'
+      state=status
+    }catch{}
+    const [color,label]=states[state]
+    get('staffHealth').className='status '+color
+    get('staffHealth').textContent=label
+    get('staffTime').textContent=time
+    refresh.disabled=false
+  }
+  refresh.onclick=check
+  check()
+  setInterval(()=>{if(!document.hidden)check()},60000)
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()})
+  const input=get('loy'),out=get('samples')
+  input.addEventListener('change',()=>out.textContent='')
+  get('sampleStock').onclick=async()=>{
+    const file=input.files[0]
+    if(!file){out.textContent='เลือกไฟล์ CSV ด้านล่างก่อนสุ่ม';return}
+    try{
+      const {map}=await buildLoyverseMap(await readFileAsText(file))
+      if(input.files[0]!==file)return
+      const pool=[...map], lines=[]
+      while(pool.length && lines.length<3){
+        const [[sku,n]]=pool.splice(Math.floor(Math.random()*pool.length),1)
+        lines.push(sku+'  ·  POS '+n+'  ·  เพดาน '+Math.max(0,n-2)+' ชิ้น')
+      }
+      out.textContent=lines.join('\n')||'ไม่พบ SKU ที่มียอดถูกต้อง'
+    }catch{out.textContent='อ่านไม่ได้ โปรดตรวจไฟล์ Loyverse CSV'}
+  }
+})()
 </script>
 </body>
 </html>
