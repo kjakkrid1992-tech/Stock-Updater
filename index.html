@@ -31,32 +31,39 @@
     .ok{color:var(--ok)} .warn{color:var(--warn)} .err{color:var(--err)}
     details{margin-top:10px}
     summary{cursor:pointer;color:var(--muted);font-weight:600}
+    [hidden]{display:none!important}
+    #health{--tone:#9ab8df;border:2px solid var(--tone);background:linear-gradient(110deg,color-mix(in srgb,var(--tone) 12%,#111b2e),#111b2e)}
+    #health[data-color=ok]{--tone:#58e2a2}
+    #health[data-color=err]{--tone:#ff8787}
+    #health[data-color=warn]{--tone:#ffce61}
+    #health[data-color=busy]{--tone:#7fbbff}
+    #staffHealth{font-size:clamp(22px,5vw,30px);font-weight:800;color:var(--tone);margin:10px 0 2px}
+    #staffReason{font-size:17px}
+    #staffTime{margin-top:6px;color:#c1cee2}
+    #reportStock{margin-top:14px;color:#101829;background:var(--tone);border:0;font:600 15px system-ui}
+    #copyResult:not(:empty){margin-top:8px}
+    h2{margin:24px 0 6px;font-size:18px}
+    .col{min-width:0}
+    .btn{font-family:inherit}
   </style>
 </head>
 <body>
-<header>
-  <h1>อัปเดตสต๊อกส่วนตัว</h1>
-  <div class="muted">เลือก CSV บนเครื่อง • จำเทมเพลตเดิมได้ • ไม่ส่งยอดเข้า TikTok หรือ Shopee โดยตรง</div>
-</header>
-
+<header><h1>อัปเดตสต๊อก</h1></header>
 <div class="wrap">
-  <section class="card" aria-label="สถานะ TikTok">
+  <section id="health" class="card" aria-label="สถานะ TikTok">
     <div class="row" style="align-items:center;justify-content:space-between">
-      <strong>TikTok Shop · ตรวจอัตโนมัติ</strong>
-      <button class="btn small" id="refreshStock">ตรวจอีกครั้ง</button>
+      <strong>TikTok Shop</strong>
+      <button class="btn small" id="refreshStock">ดูสถานะอีกครั้ง</button>
     </div>
-    <div role="status" class="status" id="staffHealth">กำลังอ่านสถานะ…</div>
-    <div class="muted" id="staffTime"></div>
-    <div class="muted">ลดสต๊อก TikTok อัตโนมัติ · สำรอง 2 ชิ้น · ไม่เติมกลับ · Shopee ทำตามปกติ</div>
-    <details>
-      <summary>สุ่มตรวจ 3 SKU จากไฟล์ Loyverse</summary>
-      <p>เลือก CSV ล่าสุดในช่องด้านล่าง แล้วเทียบกับยอดใน TikTok Seller Center และสินค้าจริง หากยอดขายออนไลน์เกินเพดานหรือมีออเดอร์รอตัด POS ให้แจ้งเจ้าของร้าน</p>
-      <button class="btn small" id="sampleStock">สุ่มจาก CSV</button>
-      <div id="samples" role="status" style="white-space:pre-line;overflow-wrap:anywhere;margin-top:8px"></div>
-      <small class="muted">สุ่มจาก POS ทั้งร้าน บางรหัสอาจไม่มีขายใน TikTok · เพดานหักสำรอง 2 ชิ้น ยังไม่หักออเดอร์ค้าง ห้ามเติมยอดตามเพดาน</small>
-    </details>
+    <div role="status" aria-live="polite">
+      <div id="staffHealth">กำลังตรวจสถานะ…</div>
+      <div id="staffReason"></div>
+      <div id="staffTime" class="muted"></div>
+    </div>
+    <button id="reportStock" class="btn" hidden>คัดลอกข้อความแจ้งเจ้าของร้าน</button>
+    <div id="copyResult" role="status"></div>
   </section>
-
+  <h2>เตรียมไฟล์อัปเดตสต๊อก</h2>
   <!-- ส่วนที่ 1: ข้อมูลสต๊อก Loyverse -->
   <div class="card">
     <label for="loy">📊 เลือกไฟล์สต๊อก Loyverse (.csv)</label>
@@ -72,7 +79,7 @@
         <label>🎯 แพลตฟอร์มปลายทาง</label>
         <select id="platform">
           <option value="tiktok">TikTok</option>
-          <option value="shopee">Shopee</option>
+          <option value="shopee" selected>Shopee</option>
         </select>
       </div>
       <div class="col">
@@ -85,18 +92,25 @@
 
   <!-- ส่วนที่ 3: รัน -->
   <div class="card">
-    <button class="btn primary" id="btn_run">🚀 อัปเดตตอนนี้</button>
+    <button class="btn primary" id="btn_run">สร้างไฟล์สำหรับอัปโหลด</button>
     <div id="log" style="margin-top:10px"></div>
   </div>
 
-  <div class="card">
-    <b>คอลัมน์ที่ใช้ (ตายตัว):</b>
+    <details>
+      <summary>สุ่มตรวจ 3 SKU จากไฟล์ Loyverse</summary>
+      <p>เลือก CSV ล่าสุดในช่องด้านล่าง แล้วเทียบกับยอดใน TikTok Seller Center และสินค้าจริง หากยอดขายออนไลน์เกินเพดานหรือมีออเดอร์รอตัด POS ให้แจ้งเจ้าของร้าน</p>
+      <button class="btn small" id="sampleStock">สุ่มจาก CSV</button>
+      <div id="samples" role="status" style="white-space:pre-line;overflow-wrap:anywhere;margin-top:8px"></div>
+      <small class="muted">สุ่มจาก POS ทั้งร้าน บางรหัสอาจไม่มีขายใน TikTok · เพดานหักสำรอง 2 ชิ้น ยังไม่หักออเดอร์ค้าง ห้ามเติมยอดตามเพดาน</small>
+    </details>
+  <details>
+    <summary>ดูชื่อคอลัมน์ที่ต้องใช้</summary>
     <ul>
       <li>Loyverse CSV → <span class="mono">SKU</span> และคอลัมน์ <span class="mono">In stock [JERGUN CRAFT]</span></li>
       <li>TikTok XLSX → <span class="mono">SKU ของผู้ขาย</span> และ <span class="mono">ปริมาณ</span></li>
       <li>Shopee XLSX → <span class="mono">Parent SKU</span> และ <span class="mono">คลัง</span></li>
     </ul>
-  </div>
+  </details>
 </div>
 
 <script>
@@ -297,32 +311,47 @@ refreshTemplateStatus();
 (()=>{
   const get=id=>document.getElementById(id)
   const states={
-    ok:['ok','ตรวจและยืนยันยอดเรียบร้อย'],
-    review:['warn','ตรวจและปรับยอดเสร็จ · มีรายการที่ข้าม ให้แจ้งเจ้าของร้าน'],
-    pending:['warn','กำลังตรวจและปรับยอด · รอสักครู่แล้วตรวจอีกครั้ง'],
-    error:['err','งานไม่สำเร็จ อาจปรับแล้วบางส่วน · แจ้งเจ้าของร้าน'],
-    stale:['err','ไม่มีผลสดใน 60 นาที · แจ้งเจ้าของร้าน'],
-    off:['muted','นอกรอบตรวจ · รอข้อมูลรอบถัดไป'],
-    offline:['err','อ่านสถานะไม่ได้ · ตรวจอินเทอร์เน็ตแล้วลองใหม่ หากยังไม่ได้ให้แจ้งเจ้าของร้าน']
+    starting:['busy','รอรอบแรกของวัน','ระบบกำลังรอข้อมูลรอบเปิดร้าน'],
+    ok:['ok','✓ ระบบปกติ','ทำงาน Shopee ต่อได้เลย'],
+    review:['warn','! แจ้งเจ้าของร้าน','ระบบทำงานแล้ว แต่มีสินค้าบางรายการที่ตรวจยอดไม่ได้'],
+    pending:['busy','กำลังอัปเดต','ทำงาน Shopee ต่อได้เลย หน้านี้จะตรวจให้อัตโนมัติ'],
+    error:['err','! แจ้งเจ้าของร้านทันที','อัปเดตไม่สำเร็จ อาจปรับยอดได้เพียงบางส่วน'],
+    stale:['err','! แจ้งเจ้าของร้านทันที','ไม่มีข้อมูลใหม่เกิน 1 ชั่วโมง'],
+    off:['quiet','พักตามเวลา','ระบบจะตรวจอีกครั้งในรอบถัดไป'],
+    offline:['err','! ตรวจการเชื่อมต่อ','ดูสถานะไม่ได้ ลองกดดูอีกครั้ง ถ้ายังไม่ได้ให้แจ้งเจ้าของร้าน']
   }
-  const refresh=get('refreshStock')
+  const refresh=get('refreshStock'), report=get('reportStock')
+  let message=''
+  report.onclick=async()=>{
+    const text=message
+    try{
+      await navigator.clipboard.writeText(text)
+      get('copyResult').textContent='คัดลอกแล้ว วางในแชตเจ้าของร้านได้เลย'
+    }catch{get('copyResult').textContent=text}
+  }
   async function check(){
     if(refresh.disabled)return
     refresh.disabled=true
     let state='offline',time=''
+    const ctrl=new AbortController(), timer=setTimeout(()=>ctrl.abort(),10000)
     try{
       const res=await fetch('https://mamee-stock-preview.tiktok-preview.workers.dev/staff-status',
-        {cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000)})
+        {cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl.signal})
       if(!res.ok)throw Error()
       const {status,at}=await res.json()
-      if(!Object.hasOwn(states,status))throw Error()
-      if(at)time='ข้อมูล ณ '+new Date(at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',dateStyle:'short',timeStyle:'short'})+' น. (ไทย)'
+      if(!Object.hasOwn(states,status)||(!at&&['ok','review','pending'].includes(status)))throw Error()
+      if(Number.isFinite(at))time='ข้อมูลรอบ '+new Date(at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' น.'
       state=status
-    }catch{}
-    const [color,label]=states[state]
-    get('staffHealth').className='status '+color
+    }catch{}finally{clearTimeout(timer)}
+    const [color,label,reason]=states[state]
+    get('health').dataset.color=color
     get('staffHealth').textContent=label
+    get('staffReason').textContent=reason
     get('staffTime').textContent=time
+    report.hidden=!['err','warn'].includes(color)
+    const next='พี่คะ ช่วยดูสต๊อก TikTok ให้หน่อยค่ะ หน้า Stock-Updater ขึ้นว่า “'+reason+'” '+time
+    if(next!==message)get('copyResult').textContent=''
+    message=next
     refresh.disabled=false
   }
   refresh.onclick=check
