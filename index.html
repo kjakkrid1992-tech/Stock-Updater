@@ -40,6 +40,12 @@
     #staffHealth{font-size:clamp(22px,5vw,30px);font-weight:800;color:var(--tone);margin:10px 0 2px}
     #staffReason{font-size:17px}
     #staffTime{margin-top:6px;color:#c1cee2}
+    #skippedBox{margin-top:12px;padding:12px;border-radius:10px;background:#0f1a2e;border:1px solid color-mix(in srgb,var(--tone) 45%,#2a3b5d)}
+    #skippedTitle{font-weight:700;color:var(--tone);margin-bottom:8px}
+    #skippedList{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+    .skip-item{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;padding:6px 8px;border-radius:8px;background:#14213a;border:1px solid #243658}
+    .skip-sku{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:700;color:var(--fg);word-break:break-all}
+    .skip-reason{font-size:13px;color:var(--warn)}
     #reportStock{margin-top:14px;color:#101829;background:var(--tone);border:0;font:600 15px system-ui}
     #copyResult:not(:empty){margin-top:8px}
     h2{margin:24px 0 6px;font-size:18px}
@@ -59,6 +65,10 @@
       <div id="staffHealth">กำลังตรวจสถานะ…</div>
       <div id="staffReason"></div>
       <div id="staffTime" class="muted"></div>
+    </div>
+    <div id="skippedBox" hidden>
+      <div id="skippedTitle"></div>
+      <ul id="skippedList"></ul>
     </div>
     <button id="reportStock" class="btn" hidden>คัดลอกข้อความแจ้งเจ้าของร้าน</button>
     <div id="copyResult" role="status"></div>
@@ -320,7 +330,7 @@ refreshTemplateStatus();
     off:['quiet','พักตามเวลา','ระบบจะตรวจอีกครั้งในรอบถัดไป'],
     offline:['err','! ตรวจการเชื่อมต่อ','ดูสถานะไม่ได้ ลองกดดูอีกครั้ง ถ้ายังไม่ได้ให้แจ้งเจ้าของร้าน']
   }
-  const refresh=get('refreshStock'), report=get('reportStock')
+  const refresh=get('refreshStock'), report=get('reportStock'), skippedBox=get('skippedBox'), skippedTitle=get('skippedTitle'), skippedList=get('skippedList')
   let message=''
   report.onclick=async()=>{
     const text=message
@@ -332,15 +342,16 @@ refreshTemplateStatus();
   async function check(){
     if(refresh.disabled)return
     refresh.disabled=true
-    let state='offline',time=''
+    let state='offline',time='',items=[]
     const ctrl=new AbortController(), timer=setTimeout(()=>ctrl.abort(),10000)
     try{
       const res=await fetch('https://mamee-stock-preview.tiktok-preview.workers.dev/staff-status',
         {cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl.signal})
       if(!res.ok)throw Error()
-      const {status,at}=await res.json()
+      const {status,at,skipped}=await res.json()
       if(!Object.hasOwn(states,status)||(!at&&['ok','review','pending'].includes(status)))throw Error()
       if(Number.isFinite(at))time='ข้อมูลรอบ '+new Date(at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' น.'
+      if(Array.isArray(skipped))items=skipped.filter(x=>x&&typeof x==='object').map(x=>({sku:String(x.sku??'').trim(),status:String(x.status??'').trim()}))
       state=status
     }catch{}finally{clearTimeout(timer)}
     const [color,label,reason]=states[state]
@@ -348,8 +359,28 @@ refreshTemplateStatus();
     get('staffHealth').textContent=label
     get('staffReason').textContent=reason
     get('staffTime').textContent=time
+    skippedList.replaceChildren()
+    if(items.length){
+      skippedTitle.textContent=(state==='off'?'รายการที่ตรวจยอดไม่ได้จากรอบล่าสุด (':'รายการที่ตรวจยอดไม่ได้ (')+items.length+' รายการ)'
+      for(const item of items){
+        const li=document.createElement('li')
+        li.className='skip-item'
+        const skuEl=document.createElement('span')
+        skuEl.className='skip-sku'
+        skuEl.textContent=item.sku||'(ไม่มี SKU)'
+        const reasonEl=document.createElement('span')
+        reasonEl.className='skip-reason'
+        reasonEl.textContent=item.status||'ตรวจยอดไม่ได้'
+        li.append(skuEl,reasonEl)
+        skippedList.append(li)
+      }
+      skippedBox.hidden=false
+    }else{
+      skippedBox.hidden=true
+    }
     report.hidden=!['err','warn'].includes(color)
-    const next='พี่คะ ช่วยดูสต๊อก TikTok ให้หน่อยค่ะ หน้า Stock-Updater ขึ้นว่า “'+reason+'” '+time
+    let next='พี่คะ ช่วยดูสต๊อก TikTok ให้หน่อยค่ะ หน้า Stock-Updater ขึ้นว่า “'+reason+'” '+time
+    if(items.length)next+='\nรายการที่มีปัญหา ('+items.length+' รายการ):\n'+items.map(x=>'- '+(x.sku||'(ไม่มี SKU)')+': '+(x.status||'ตรวจยอดไม่ได้')).join('\n')
     if(next!==message)get('copyResult').textContent=''
     message=next
     refresh.disabled=false
