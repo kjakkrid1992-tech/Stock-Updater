@@ -3,204 +3,516 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>อัปเดตสต๊อกส่วนตัว (Loyverse → TikTok/Shopee)</title>
-  <!-- ใช้ไลบรารีเท่าที่จำเป็น -->
+  <title>Stock Updater · JERGUN CRAFT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx-populate@1.21.0/browser/xlsx-populate.min.js"></script>
   <style>
-    :root{--bg:#0c1220;--fg:#e8eef9;--muted:#9fb3d2;--card:#121a2d;--accent:#4da3ff;--ok:#2ecc71;--warn:#f1c40f;--err:#ff5a5a}
-    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,Segoe UI,Roboto,Arial}
-    header{padding:16px 18px;border-bottom:1px solid #22314d}
-    h1{margin:0;font-size:18px}
-    .wrap{max-width:820px;margin:20px auto;padding:0 16px 36px}
-    .card{background:var(--card);border:1px solid #243454;border-radius:14px;padding:16px;margin:12px 0}
-    .row{display:flex;gap:12px;flex-wrap:wrap}
-    .col{flex:1 1 260px;min-width:0}
-    label{display:block;margin-bottom:6px;color:var(--muted);font-weight:600}
-    input[type=file],select{width:100%;padding:10px 12px;border-radius:10px;border:1px solid #2a3b5d;background:#0f1a2e;color:var(--fg)}
-    input[type=number]{width:68px;padding:4px 8px;border-radius:8px;border:1px solid #2a3b5d;background:#0f1a2e;color:var(--fg);font:inherit;text-align:center}
-    .btn{display:inline-block;padding:10px 14px;border-radius:10px;border:1px solid #2a3b5d;background:#14223a;color:#fff;font-weight:700;cursor:pointer;font-family:inherit}
-    .btn:disabled{opacity:.55;cursor:not-allowed}
-    .btn.primary{background:var(--accent);border-color:#2f7ad3}
-    .btn.small{padding:6px 10px;font-size:12px;font-weight:600}
-    .muted{color:var(--muted)}
-    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-    .status{margin-top:8px;padding:10px 12px;border-radius:10px;background:#0f1a2e;border:1px solid #2a3b5d}
-    .status.ok{border-color:var(--ok)}
-    .status.warn{border-color:var(--warn)}
-    .status.err{border-color:var(--err)}
-    #log>div{margin:4px 0}
-    .ok{color:var(--ok)} .warn{color:var(--warn)} .err{color:var(--err)}
-    details{margin-top:10px}
-    summary{cursor:pointer;color:var(--muted);font-weight:600}
+    :root{
+      --bg:#f4f6fa;
+      --surface:#ffffff;
+      --surface-2:#f8fafc;
+      --border:#e2e8f0;
+      --border-strong:#cbd5e1;
+      --text:#0f172a;
+      --muted:#64748b;
+      --subtle:#94a3b8;
+      --primary:#2563eb;
+      --primary-hover:#1d4ed8;
+      --primary-soft:#eff6ff;
+      --ok:#059669;
+      --ok-bg:#ecfdf5;
+      --ok-border:#a7f3d0;
+      --warn:#b45309;
+      --warn-bg:#fffbeb;
+      --warn-border:#fde68a;
+      --err:#dc2626;
+      --err-bg:#fef2f2;
+      --err-border:#fecaca;
+      --busy:#2563eb;
+      --busy-bg:#eff6ff;
+      --busy-border:#bfdbfe;
+      --radius:16px;
+      --shadow:0 1px 2px rgba(15,23,42,.04), 0 6px 20px rgba(15,23,42,.04);
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      background:var(--bg);
+      color:var(--text);
+      font:15px/1.55 'IBM Plex Sans Thai',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+      -webkit-font-smoothing:antialiased;
+    }
+    a{color:var(--primary);text-decoration:none}
+    a:hover{text-decoration:underline}
+    button{font:inherit;cursor:pointer}
     [hidden]{display:none!important}
-    #health{--tone:#9ab8df;border:2px solid var(--tone);background:linear-gradient(110deg,color-mix(in srgb,var(--tone) 12%,#111b2e),#111b2e)}
-    #health[data-color=ok]{--tone:#58e2a2}
-    #health[data-color=err]{--tone:#ff8787}
-    #health[data-color=warn]{--tone:#ffce61}
-    #health[data-color=busy]{--tone:#7fbbff}
-    #staffHealth{font-size:clamp(22px,5vw,30px);font-weight:800;color:var(--tone);margin:10px 0 2px}
-    #staffReason{font-size:17px}
-    #staffTime{margin-top:6px;color:#c1cee2}
-    #skippedBox,.issue-box{margin-top:12px;padding:12px;border-radius:10px;background:#0f1a2e;border:1px solid color-mix(in srgb,var(--tone,var(--warn)) 45%,#2a3b5d)}
-    #skippedTitle,.issue-title{font-weight:700;color:var(--tone,var(--warn));margin-bottom:8px}
-    #skippedList,.issue-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-    .skip-item{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;padding:6px 8px;border-radius:8px;background:#14213a;border:1px solid #243658}
-    .skip-sku{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:700;color:var(--fg);word-break:break-all}
-    .skip-reason{font-size:13px;color:var(--warn)}
-    #reportStock{margin-top:14px;color:#101829;background:var(--tone);border:0;font:600 15px system-ui}
-    #copyResult:not(:empty){margin-top:8px}
-    h2{margin:24px 0 6px;font-size:18px}
-    .section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
-    .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#1c3154;color:#8cc4ff;border:1px solid #2e4e82}
-    .badge.ok{background:#123326;color:#58e2a2;border-color:#266b4e}
-    .badge.warn{background:#342a10;color:#ffce61;border-color:#70581d}
-    .divider{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--muted);font-size:12px;font-weight:700}
-    .divider::before,.divider::after{content:"";flex:1;height:1px;background:#243454}
-    .opt-box{margin-top:12px;padding:12px;border-radius:10px;background:#0f1a2e;border:1px solid #243658;display:grid;gap:8px}
-    .opt-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;color:var(--fg);font-weight:500;cursor:pointer}
-    .opt-row input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent);cursor:pointer}
-    .pills{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-    .pill{padding:5px 10px;border-radius:8px;background:#0f1a2e;border:1px solid #243658;font-size:13px;font-weight:600}
-    .pill.ok{border-color:#266b4e;color:#58e2a2}
-    .pill.warn{border-color:#70581d;color:#ffce61}
-    .pill.err{border-color:#733232;color:#ff8787}
-    .change-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px;max-height:280px;overflow:auto}
-    .change-item{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;padding:5px 8px;border-radius:8px;background:#0f1a2e;border:1px solid #223352;font-size:13px}
-    .btn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}
+
+    /* Top Bar */
+    .topbar{
+      position:sticky;top:0;z-index:20;
+      background:rgba(255,255,255,.88);
+      backdrop-filter:blur(10px);
+      border-bottom:1px solid var(--border);
+    }
+    .topbar-inner{
+      max-width:760px;margin:0 auto;padding:12px 18px;
+      display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+    }
+    .brand{display:flex;align-items:center;gap:10px}
+    .brand-mark{
+      width:32px;height:32px;border-radius:10px;
+      background:linear-gradient(135deg,#2563eb,#1e40af);
+      color:#fff;display:grid;place-items:center;font-weight:700;font-size:15px;
+      box-shadow:0 2px 6px rgba(37,99,235,.25);
+    }
+    .brand-title{font-weight:700;font-size:16px;line-height:1.2}
+    .brand-sub{font-size:12px;color:var(--muted);line-height:1.2}
+    .acct-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .acct-pill{
+      display:inline-flex;align-items:center;gap:6px;
+      padding:5px 10px;border-radius:999px;
+      background:var(--surface-2);border:1px solid var(--border);
+      font-size:13px;color:var(--text);font-weight:500;
+    }
+    .dot{width:8px;height:8px;border-radius:999px;background:var(--subtle);flex-shrink:0}
+    .dot.ok{background:var(--ok)}
+    .dot.warn{background:#f59e0b}
+    .dot.err{background:var(--err)}
+    .dot.busy{background:var(--primary)}
+
+    /* Layout */
+    .wrap{max-width:760px;margin:20px auto;padding:0 16px 48px;display:grid;gap:16px}
+    .card{
+      background:var(--surface);
+      border:1px solid var(--border);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+      padding:20px;
+    }
+
+    /* Buttons */
+    .btn{
+      display:inline-flex;align-items:center;justify-content:center;gap:6px;
+      padding:9px 14px;border-radius:10px;
+      border:1px solid var(--border-strong);
+      background:var(--surface);color:var(--text);
+      font-weight:600;font-size:14px;
+      transition:background .15s,border-color .15s,transform .05s;
+    }
+    .btn:hover:not(:disabled){background:var(--surface-2);border-color:#94a3b8}
+    .btn:active:not(:disabled){transform:translateY(1px)}
+    .btn:disabled{opacity:.5;cursor:not-allowed}
+    .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+    .btn.primary:hover:not(:disabled){background:var(--primary-hover);border-color:var(--primary-hover)}
+    .btn.sm{padding:6px 11px;font-size:13px;border-radius:8px}
+    .btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+    .btn.ghost:hover:not(:disabled){background:var(--surface-2);color:var(--text);border-color:transparent}
+    .btn.cta{width:100%;padding:13px 18px;font-size:16px;border-radius:12px}
+
+    /* TikTok Monitor Card */
+    .monitor{
+      padding:16px 20px;
+      border-left:4px solid var(--subtle);
+    }
+    .monitor[data-tone=ok]{border-left-color:var(--ok)}
+    .monitor[data-tone=warn]{border-left-color:#f59e0b;background:linear-gradient(to right,#fffdf5,#ffffff 35%)}
+    .monitor[data-tone=err]{border-left-color:var(--err);background:linear-gradient(to right,#fff7f7,#ffffff 35%)}
+    .monitor[data-tone=busy]{border-left-color:var(--primary)}
+    .monitor-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .monitor-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+    .monitor-tag{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+    .status-chip{
+      display:inline-flex;align-items:center;gap:6px;
+      padding:3px 10px;border-radius:999px;font-size:13px;font-weight:700;
+      background:var(--surface-2);color:var(--text);border:1px solid var(--border);
+    }
+    .monitor[data-tone=ok] .status-chip{background:var(--ok-bg);color:var(--ok);border-color:var(--ok-border)}
+    .monitor[data-tone=warn] .status-chip{background:var(--warn-bg);color:var(--warn);border-color:var(--warn-border)}
+    .monitor[data-tone=err] .status-chip{background:var(--err-bg);color:var(--err);border-color:var(--err-border)}
+    .monitor[data-tone=busy] .status-chip{background:var(--busy-bg);color:var(--busy);border-color:var(--busy-border)}
+    .monitor-sub{margin-top:6px;font-size:13.5px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .monitor-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+
+    /* Issue List (shared by TikTok & Shopee) */
+    .issue-panel{
+      margin-top:12px;padding:12px 14px;border-radius:12px;
+      background:var(--warn-bg);border:1px solid var(--warn-border);
+    }
+    .issue-panel.err-panel{background:var(--err-bg);border-color:var(--err-border)}
+    .issue-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+    .issue-title{font-weight:700;font-size:13.5px;color:var(--warn)}
+    .issue-panel.err-panel .issue-title{color:var(--err)}
+    .sku-grid{
+      list-style:none;margin:0;padding:0;
+      display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px;
+    }
+    .sku-row{
+      display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+      padding:6px 10px;border-radius:8px;
+      background:rgba(255,255,255,.85);border:1px solid rgba(180,83,9,.16);
+      font-size:13px;
+    }
+    .sku-code{font-weight:700;color:var(--text);word-break:break-all}
+    .sku-note{color:var(--warn);font-size:12.5px;text-align:right}
+    .copy-feedback{font-size:12.5px;color:var(--ok);font-weight:600;margin-top:6px}
+
+    /* Segmented Controls */
+    .seg{
+      display:inline-flex;padding:3px;border-radius:10px;
+      background:var(--bg);border:1px solid var(--border);gap:2px;
+    }
+    .seg.full{display:grid;grid-template-columns:1fr 1fr;width:100%}
+    .seg button{
+      border:0;background:transparent;color:var(--muted);
+      padding:7px 14px;border-radius:8px;font-weight:600;font-size:13.5px;
+      transition:all .15s;
+    }
+    .seg button[aria-pressed=true]{
+      background:var(--surface);color:var(--text);
+      box-shadow:0 1px 3px rgba(15,23,42,.08);
+    }
+
+    /* Workspace Steps */
+    .work-head{
+      display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+      padding-bottom:16px;border-bottom:1px solid var(--border);margin-bottom:18px;
+    }
+    .work-title{margin:0;font-size:18px;font-weight:700}
+    .step{margin-bottom:18px}
+    .step:last-child{margin-bottom:0}
+    .step-label{
+      display:flex;align-items:center;justify-content:space-between;gap:8px;
+      font-size:13px;font-weight:700;color:var(--muted);margin-bottom:8px;
+    }
+    .step-num{
+      display:inline-grid;place-items:center;width:20px;height:20px;border-radius:999px;
+      background:var(--primary-soft);color:var(--primary);font-size:12px;font-weight:700;margin-right:6px;
+    }
+
+    /* State Box & Dropzone */
+    .info-box{
+      display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+      padding:12px 14px;border-radius:12px;
+      background:var(--surface-2);border:1px solid var(--border);
+    }
+    .info-box.ok{background:var(--ok-bg);border-color:var(--ok-border)}
+    .info-box.warn{background:var(--warn-bg);border-color:var(--warn-border)}
+    .info-box.err{background:var(--err-bg);border-color:var(--err-border)}
+    .info-main{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+    .info-text{min-width:0}
+    .info-title{font-weight:600;font-size:14px;color:var(--text);word-break:break-word}
+    .info-sub{font-size:12.5px;color:var(--muted)}
+
+    .dropzone{
+      position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+      padding:14px 16px;border-radius:12px;
+      border:1.5px dashed var(--border-strong);background:var(--surface-2);
+      cursor:pointer;transition:border-color .15s,background .15s;
+    }
+    .dropzone:hover,.dropzone.drag{border-color:var(--primary);background:var(--primary-soft)}
+    .dropzone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+    .drop-title{font-weight:600;font-size:14px;color:var(--text)}
+    .drop-sub{font-size:12.5px;color:var(--muted)}
+
+    /* Settings Bar */
+    .rule-bar{
+      display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+      margin-top:10px;font-size:13px;color:var(--muted);
+    }
+    .settings-drawer{
+      margin-top:10px;padding:14px;border-radius:12px;
+      background:var(--surface-2);border:1px solid var(--border);
+      display:grid;gap:10px;
+    }
+    .chk-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;cursor:pointer}
+    .chk-row input[type=checkbox]{width:17px;height:17px;accent-color:var(--primary);cursor:pointer}
+    .num-input{
+      width:62px;padding:4px 6px;border-radius:8px;
+      border:1px solid var(--border-strong);background:var(--surface);
+      text-align:center;font:inherit;font-weight:600;
+    }
+
+    /* Run Results */
+    .alert{
+      margin-top:14px;padding:11px 14px;border-radius:10px;font-size:14px;font-weight:500;
+    }
+    .alert.err{background:var(--err-bg);border:1px solid var(--err-border);color:var(--err)}
+    .alert.ok{background:var(--ok-bg);border:1px solid var(--ok-border);color:var(--ok)}
+    .kpis{
+      display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;
+      margin-top:14px;
+    }
+    .kpi{
+      padding:10px 12px;border-radius:12px;
+      background:var(--surface-2);border:1px solid var(--border);
+    }
+    .kpi-num{font-size:20px;font-weight:700;line-height:1.2}
+    .kpi-lbl{font-size:12px;color:var(--muted);margin-top:2px}
+    .kpi.ok .kpi-num{color:var(--ok)}
+    .kpi.warn .kpi-num{color:var(--warn)}
+    .kpi.err .kpi-num{color:var(--err)}
+
+    .diff-details{margin-top:12px}
+    .diff-details summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--primary);user-select:none}
+    .diff-list{
+      list-style:none;margin:8px 0 0;padding:0;
+      border:1px solid var(--border);border-radius:10px;
+      max-height:260px;overflow:auto;background:var(--surface);
+    }
+    .diff-row{
+      display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;
+      padding:8px 12px;border-bottom:1px solid var(--border);font-size:13px;
+    }
+    .diff-row:last-child{border-bottom:0}
+    .diff-val{font-weight:600}
+    .diff-val.zero{color:var(--err)}
+    .diff-val.down{color:var(--warn)}
+    .diff-val.up{color:var(--ok)}
+
+    /* Footer Utilities */
+    .footer-tools{
+      display:grid;gap:10px;
+    }
+    .tool-acc{
+      background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px 16px;
+    }
+    .tool-acc summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--muted);user-select:none}
+    .tool-acc[open] summary{color:var(--text);margin-bottom:10px}
+    .samples-out{
+      margin-top:10px;display:grid;gap:6px;font-size:13.5px;
+    }
+    .sample-line{
+      padding:8px 10px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);
+      display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    }
+
+    @media (max-width:520px){
+      .card{padding:16px}
+      .topbar-inner{padding:10px 14px}
+      .sku-grid{grid-template-columns:1fr}
+    }
   </style>
 </head>
 <body>
-<header><h1>อัปเดตสต๊อก</h1></header>
-<div class="wrap">
-  <section id="health" class="card" aria-label="สถานะ TikTok">
-    <div class="row" style="align-items:center;justify-content:space-between">
-      <strong>TikTok Shop</strong>
-      <button class="btn small" id="refreshStock">ดูสถานะอีกครั้ง</button>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark">S</div>
+      <div>
+        <div class="brand-title">Stock Updater</div>
+        <div class="brand-sub">JERGUN CRAFT · Loyverse → Shopee / TikTok</div>
+      </div>
     </div>
-    <div role="status" aria-live="polite">
-      <div id="staffHealth">กำลังตรวจสถานะ…</div>
-      <div id="staffReason"></div>
-      <div id="staffTime" class="muted"></div>
+    <div class="acct-bar">
+      <span id="acctPill" class="acct-pill" hidden>
+        <span id="acctDot" class="dot"></span>
+        <span id="acctEmail"></span>
+      </span>
+      <button id="topLogin" class="btn sm primary">เข้าสู่ระบบ Google</button>
+      <button id="topLogout" class="btn sm ghost" hidden>ออก</button>
     </div>
-    <div id="skippedBox" hidden>
-      <div id="skippedTitle"></div>
-      <ul id="skippedList"></ul>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- 1. TikTok Auto-Sync Monitor -->
+  <section id="health" class="card monitor" data-tone="busy" aria-label="สถานะ TikTok Shop">
+    <div class="monitor-head">
+      <div class="monitor-title">
+        <span class="monitor-tag">TikTok Shop อัตโนมัติ</span>
+        <span id="staffHealth" class="status-chip">กำลังตรวจสถานะ…</span>
+      </div>
+      <div class="monitor-actions">
+        <button id="reportStock" class="btn sm primary" hidden>คัดลอกแจ้งเจ้าของ</button>
+        <button id="refreshStock" class="btn sm">↻ รีเฟรช</button>
+      </div>
     </div>
-    <button id="reportStock" class="btn" hidden>คัดลอกข้อความแจ้งเจ้าของร้าน</button>
-    <div id="copyResult" role="status"></div>
+    <div class="monitor-sub" role="status" aria-live="polite">
+      <span id="staffReason">กำลังเชื่อมต่อ…</span>
+      <span id="staffTime"></span>
+    </div>
+    <div id="skippedBox" class="issue-panel" hidden>
+      <div class="issue-head">
+        <div id="skippedTitle" class="issue-title"></div>
+      </div>
+      <ul id="skippedList" class="sku-grid"></ul>
+    </div>
+    <div id="copyResult" class="copy-feedback" role="status"></div>
   </section>
 
-  <h2>เตรียมไฟล์อัปเดตสต๊อก (Shopee / TikTok)</h2>
-
-  <!-- ส่วนที่ 1: แหล่งข้อมูลสต๊อก Loyverse (รองรับทั้งอัตโนมัติ + เลือกไฟล์เองแบบเดิม) -->
-  <div class="card">
-    <div class="section-head">
-      <strong>⚡ แบบที่ 1: ดึงสต๊อก Loyverse อัตโนมัติ <span class="badge">แนะนำ · ใหม่</span></strong>
-      <div class="btn-row">
-        <button class="btn small primary" id="auto_login">เข้าสู่ระบบ Google</button>
-        <button class="btn small" id="auto_refresh" hidden>รีเฟรชสต๊อก</button>
-        <button class="btn small" id="auto_logout" hidden>ออกจากระบบ</button>
+  <!-- 2. Main Stock File Generator (Shopee Default / TikTok Optional) -->
+  <section class="card" aria-label="สร้างไฟล์อัปเดตสต๊อก">
+    <div class="work-head">
+      <div>
+        <h2 class="work-title" id="workTitle">อัปเดตสต๊อก Shopee</h2>
+        <div id="uploadHistory" class="info-sub"></div>
+      </div>
+      <div class="seg" role="group" aria-label="เลือกแพลตฟอร์ม">
+        <button type="button" id="pfShopee" aria-pressed="true">Shopee</button>
+        <button type="button" id="pfTiktok" aria-pressed="false">TikTok</button>
       </div>
     </div>
-    <div id="auto_status" class="status">กำลังตรวจสถานะบัญชี Google…</div>
 
-    <div class="divider">หรือใช้แบบเดิม (Manual CSV)</div>
-
-    <div class="section-head">
-      <label for="loy" style="margin:0">📊 แบบที่ 2: เลือกไฟล์สต๊อก Loyverse (.csv) เอง</label>
-      <button class="btn small" id="btn_clear_csv" hidden>ล้างไฟล์ CSV (กลับไปใช้อัตโนมัติ)</button>
-    </div>
-    <input type="file" id="loy" accept=".csv,text/csv" />
-    <div id="csv_status" class="status">ระบบอ่านไฟล์ในเบราว์เซอร์ ไม่อัปโหลด CSV ไปที่เซิร์ฟเวอร์ (หากเลือกไฟล์เอง ระบบจะใช้ไฟล์นี้แทนแบบอัตโนมัติทันที)</div>
-    <p style="margin-bottom:0">ส่งออก CSV จาก Loyverse หรือ <a href="https://github.com/kjakkrid1992-tech/loyverse-export/blob/main/data/loyverse-price-latest.csv" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">เปิดไฟล์ล่าสุดใน GitHub ส่วนตัว</a> แล้วกด Download raw file หลังล็อกอิน ตรวจวันที่ก่อนนำไปใช้</p>
-  </div>
-
-  <!-- ส่วนที่ 2: แพลตฟอร์ม + เทมเพลต + ตัวเลือกคำนวณสต๊อก -->
-  <div class="card">
-    <div class="row">
-      <div class="col">
-        <label for="platform">🎯 แพลตฟอร์มปลายทาง</label>
-        <select id="platform">
-          <option value="tiktok">TikTok</option>
-          <option value="shopee" selected>Shopee</option>
-        </select>
-      </div>
-      <div class="col">
-        <label for="xlsx">📥 ไฟล์เทมเพลตปลายทาง (.xlsx)</label>
-        <input type="file" id="xlsx" accept=".xlsx" />
-      </div>
-    </div>
-    <div id="tpl_status" class="status" style="display:none"></div>
-
-    <div class="opt-box" aria-label="ตัวเลือกคำนวณสต๊อก">
-      <strong style="font-size:13px;color:var(--muted)">⚙️ ตัวเลือกคำนวณสต๊อก (ปรับได้ตามต้องการ)</strong>
-      <label class="opt-row">
-        <input type="checkbox" id="opt_reserve" checked />
-        <span>หักสต๊อกสำรอง</span>
-        <input type="number" id="opt_reserve_qty" min="0" max="99" value="2" aria-label="จำนวนชิ้นสำรอง" />
-        <span>ชิ้น <span class="muted">(กันขายเกินหน้าร้านเหมือน TikTok · เอาติ๊กออกเพื่อใช้ยอด POS ดิบแบบเดิม)</span></span>
-      </label>
-      <label class="opt-row">
-        <input type="checkbox" id="opt_reduce_only" />
-        <span>ลดสต๊อกลงอย่างเดียว (ไม่เติมยอดกลับ) <span class="muted">(ถ้าในไฟล์เทมเพลตมีน้อยกว่ายอด POS จะคงยอดเดิมไว้)</span></span>
-      </label>
-    </div>
-  </div>
-
-  <!-- ส่วนที่ 3: รัน + สรุปผล + SKU ที่มีปัญหา -->
-  <div class="card">
-    <div id="active_source" class="status" style="margin-top:0;margin-bottom:12px">แหล่งข้อมูลที่จะใช้: กำลังตรวจสอบ…</div>
-    <div class="btn-row">
-      <button class="btn primary" id="btn_run">สร้างไฟล์สำหรับอัปโหลด</button>
-      <button class="btn small" id="btn_mark_uploaded" hidden>✓ บันทึกว่าอัปโหลดขึ้นแพลตฟอร์มแล้ว</button>
-    </div>
-    <div id="upload_history" class="muted" style="margin-top:8px;font-size:13px"></div>
-    <div id="log" style="margin-top:10px"></div>
-
-    <div id="runSummary" hidden>
-      <div class="pills" id="summaryPills"></div>
-      <div id="xlsxIssueBox" class="issue-box" hidden>
-        <div class="section-head" style="margin-bottom:8px">
-          <div id="xlsxIssueTitle" class="issue-title" style="margin:0"></div>
-          <button class="btn small" id="btn_copy_issues">คัดลอกรายชื่อ SKU ที่มีปัญหา</button>
+    <!-- Step 1: Inventory Source -->
+    <div class="step">
+      <div class="step-label">
+        <span><span class="step-num">1</span>สต๊อก Loyverse</span>
+        <div class="seg" role="group" aria-label="เลือกวิธีดึงสต๊อก">
+          <button type="button" id="modeAuto" aria-pressed="true">⚡ อัตโนมัติ</button>
+          <button type="button" id="modeManual" aria-pressed="false">📄 ไฟล์ CSV เอง</button>
         </div>
-        <ul id="xlsxIssueList" class="issue-list"></ul>
-        <div id="xlsxIssueCopyResult" class="muted" style="margin-top:6px;font-size:12px"></div>
       </div>
-      <details id="changesDetails" hidden>
-        <summary id="changesSummary">ดูรายการที่สต๊อกเปลี่ยน</summary>
-        <ul id="changesList" class="change-list"></ul>
-      </details>
-    </div>
-  </div>
 
-  <details>
-    <summary>สุ่มตรวจ 3 SKU จากสต๊อก Loyverse</summary>
-    <p>ระบบจะสุ่มจากไฟล์ CSV ที่เลือกเอง หรือจากสต๊อกอัตโนมัติที่โหลดไว้ แล้วเทียบกับยอดใน Seller Center และสินค้าจริง หากยอดขายออนไลน์เกินเพดานหรือมีออเดอร์รอตัด POS ให้แจ้งเจ้าของร้าน</p>
-    <button class="btn small" id="sampleStock">สุ่ม 3 SKU</button>
-    <div id="samples" role="status" style="white-space:pre-line;overflow-wrap:anywhere;margin-top:8px"></div>
-    <small class="muted">สุ่มจาก POS ทั้งร้าน บางรหัสอาจไม่มีขายออนไลน์ · เพดานหักสำรอง 2 ชิ้น ยังไม่หักออเดอร์ค้าง ห้ามเติมยอดตามเพดาน</small>
-  </details>
-  <details>
-    <summary>ดูชื่อคอลัมน์ที่ต้องใช้</summary>
-    <ul>
-      <li>Loyverse CSV → <span class="mono">SKU</span> และคอลัมน์ <span class="mono">In stock [JERGUN CRAFT]</span></li>
-      <li>TikTok XLSX → <span class="mono">SKU ของผู้ขาย</span> และ <span class="mono">ปริมาณ</span></li>
-      <li>Shopee XLSX → <span class="mono">Parent SKU</span> และ <span class="mono">คลัง</span></li>
-    </ul>
-  </details>
-</div>
+      <!-- Mode A: Auto Firebase -->
+      <div id="panelAuto">
+        <div id="autoBox" class="info-box">
+          <div class="info-main">
+            <span id="autoDot" class="dot"></span>
+            <div class="info-text">
+              <div id="autoTitle" class="info-title">กำลังตรวจสถานะบัญชี Google…</div>
+              <div id="autoSub" class="info-sub">ใช้บัญชีเดียวกับเว็บสั่งซื้อ / คำนวณต้นทุน</div>
+            </div>
+          </div>
+          <div class="monitor-actions">
+            <button id="autoLoginBtn" class="btn sm primary" hidden>เข้าสู่ระบบ Google</button>
+            <button id="autoRefreshBtn" class="btn sm" hidden>↻ อัปเดต</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mode B: Manual CSV (Preserved 100%) -->
+      <div id="panelManual" hidden>
+        <label class="dropzone" id="csvDrop">
+          <div>
+            <div id="csvDropTitle" class="drop-title">คลิกหรือลากไฟล์ Loyverse (.csv) มาวางที่นี่</div>
+            <div class="drop-sub">อ่านในเครื่องเท่านั้น ไม่อัปโหลดไปเซิร์ฟเวอร์</div>
+          </div>
+          <span class="btn sm">เลือกไฟล์</span>
+          <input type="file" id="loy" accept=".csv,text/csv" />
+        </label>
+        <div class="rule-bar">
+          <span>ยังไม่มีไฟล์? <a href="https://github.com/kjakkrid1992-tech/loyverse-export/blob/main/data/loyverse-price-latest.csv" target="_blank" rel="noopener noreferrer">ดาวน์โหลด CSV ล่าสุดจาก GitHub ↗</a></span>
+          <button id="btnClearCsv" class="btn sm ghost" hidden>ล้างไฟล์</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 2: Platform Template (.xlsx) -->
+    <div class="step">
+      <div class="step-label">
+        <span><span class="step-num">2</span>ไฟล์เทมเพลต <span id="tplPlatformName">Shopee</span> (.xlsx)</span>
+      </div>
+
+      <!-- Saved Template Chip -->
+      <div id="tplSavedBox" class="info-box ok" hidden>
+        <div class="info-main">
+          <span class="dot ok"></span>
+          <div class="info-text">
+            <div id="tplSavedName" class="info-title"></div>
+            <div id="tplSavedMeta" class="info-sub"></div>
+          </div>
+        </div>
+        <div class="monitor-actions">
+          <button id="btnChangeTpl" class="btn sm" type="button">เปลี่ยนไฟล์</button>
+          <button id="btnDelTpl" class="btn sm ghost" type="button" title="ลบเทมเพลตที่บันทึกไว้">ลบ</button>
+        </div>
+      </div>
+
+      <!-- Upload Template Dropzone -->
+      <label class="dropzone" id="xlsxDrop">
+        <div>
+          <div id="xlsxDropTitle" class="drop-title">คลิกหรือลากไฟล์เทมเพลต Shopee (.xlsx) มาวางที่นี่</div>
+          <div id="xlsxDropSub" class="drop-sub">บันทึกอัตโนมัติในเครื่อง ครั้งหน้าไม่ต้องเลือกใหม่</div>
+        </div>
+        <span class="btn sm">เลือกไฟล์</span>
+        <input type="file" id="xlsx" accept=".xlsx" />
+      </label>
+    </div>
+
+    <!-- Step 3: Generate Action -->
+    <div class="step">
+      <button id="btnRun" class="btn primary cta" type="button">สร้างไฟล์ Shopee_Updated.xlsx</button>
+
+      <div class="rule-bar">
+        <span id="ruleSummary">กติกา: หักสต๊อกสำรอง 2 ชิ้น (POS - 2)</span>
+        <div class="monitor-actions">
+          <button id="btnMarkUploaded" class="btn sm" type="button" hidden>✓ บันทึกว่าอัปโหลดแล้ว</button>
+          <button id="btnToggleOpts" class="btn sm ghost" type="button" aria-expanded="false">ตั้งค่า ▾</button>
+        </div>
+      </div>
+
+      <div id="optsDrawer" class="settings-drawer" hidden>
+        <label class="chk-row">
+          <input type="checkbox" id="optReserve" checked />
+          <span>หักสต๊อกสำรอง</span>
+          <input type="number" id="optReserveQty" class="num-input" min="0" max="99" value="2" aria-label="จำนวนชิ้นสำรอง" />
+          <span>ชิ้น <span style="color:var(--muted);font-size:13px">(กันขายเกิน · เอาติ๊กออกเพื่อใช้ยอด POS ดิบแบบเดิม)</span></span>
+        </label>
+        <label class="chk-row">
+          <input type="checkbox" id="optReduceOnly" />
+          <span>ลดสต๊อกลงอย่างเดียว (ไม่เติมยอดกลับ) <span style="color:var(--muted);font-size:13px">(คงยอดเดิมหากเทมเพลตน้อยกว่า POS)</span></span>
+        </label>
+      </div>
+
+      <div id="runAlert" class="alert" hidden role="status"></div>
+
+      <!-- Post-Run Summary -->
+      <div id="runSummary" hidden>
+        <div id="summaryKpis" class="kpis"></div>
+
+        <div id="xlsxIssueBox" class="issue-panel err-panel" hidden>
+          <div class="issue-head">
+            <div id="xlsxIssueTitle" class="issue-title"></div>
+            <button id="btnCopyIssues" class="btn sm" type="button">คัดลอกรายชื่อ</button>
+          </div>
+          <ul id="xlsxIssueList" class="sku-grid"></ul>
+          <div id="xlsxIssueCopyResult" class="copy-feedback"></div>
+        </div>
+
+        <details id="changesDetails" class="diff-details" hidden>
+          <summary id="changesSummary">ดูรายการที่สต๊อกเปลี่ยน</summary>
+          <ul id="changesList" class="diff-list"></ul>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Compact Helper Accordions -->
+  <div class="footer-tools">
+    <details class="tool-acc">
+      <summary>สุ่มตรวจ 3 SKU จากสต๊อก Loyverse</summary>
+      <p style="margin:0 0 10px;font-size:13.5px;color:var(--muted)">สุ่ม 3 รหัสจากสต๊อกที่ใช้งานอยู่ (อัตโนมัติหรือไฟล์ CSV) เพื่อเทียบกับ Seller Center และของจริงหน้าร้าน</p>
+      <button class="btn sm" id="sampleStock" type="button">สุ่ม 3 SKU</button>
+      <div id="samples" class="samples-out" role="status"></div>
+    </details>
+
+    <details class="tool-acc">
+      <summary>คอลัมน์ในไฟล์ที่ระบบรองรับ</summary>
+      <ul style="margin:0;padding-left:18px;font-size:13.5px;color:var(--muted);display:grid;gap:4px">
+        <li>Loyverse CSV → <span class="mono">SKU</span> และ <span class="mono">In stock [JERGUN CRAFT]</span></li>
+        <li>Shopee XLSX → <span class="mono">Parent SKU</span> และ <span class="mono">คลัง</span></li>
+        <li>TikTok XLSX → <span class="mono">SKU ของผู้ขาย</span> และ <span class="mono">ปริมาณ</span></li>
+      </ul>
+    </details>
+  </div>
+</main>
 
 <script>
-const $ = (q)=>document.querySelector(q);
-const logEl = $('#log');
-function log(msg, cls=""){ const d=document.createElement('div'); d.className=cls; d.textContent=msg.replace(/<\/?(?:b|span)(?: class="mono")?>/g, ""); logEl.prepend(d); }
-function fmt(n){return new Intl.NumberFormat('th-TH').format(n)}
-function fmtThaiTime(date){return new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(date)+' น.'}
-function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const $ = q => document.querySelector(q);
+const fmt = n => new Intl.NumberFormat('th-TH').format(n);
+const fmtThaiTime = d => new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(d)+' น.';
 
-// ===== สถานะสต๊อกอัตโนมัติจาก Firebase (แชร์ระหว่างสคริปต์) =====
+const state = {
+  platform: 'shopee',
+  mode: 'auto', // 'auto' | 'manual'
+  templateSaved: null
+};
+
 window.__autoInventory = {
   ready: false,
   csv: '',
@@ -210,58 +522,67 @@ window.__autoInventory = {
   parsed: null
 };
 
-// ===== จำตัวเลือกคำนวณสต๊อก + ประวัติอัปโหลดล่าสุดในเครื่อง (localStorage) =====
+// ===== Preferences & History =====
 const PREF_KEY = 'stock-updater-prefs-v1';
 function loadPrefs(){
   try{
     const raw = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
-    if(typeof raw.reserve === 'boolean') $('#opt_reserve').checked = raw.reserve;
-    if(Number.isInteger(raw.reserveQty) && raw.reserveQty >= 0 && raw.reserveQty <= 99) $('#opt_reserve_qty').value = String(raw.reserveQty);
-    if(typeof raw.reduceOnly === 'boolean') $('#opt_reduce_only').checked = raw.reduceOnly;
+    if(typeof raw.reserve === 'boolean') $('#optReserve').checked = raw.reserve;
+    if(Number.isInteger(raw.reserveQty) && raw.reserveQty >= 0 && raw.reserveQty <= 99) $('#optReserveQty').value = String(raw.reserveQty);
+    if(typeof raw.reduceOnly === 'boolean') $('#optReduceOnly').checked = raw.reduceOnly;
+    if(raw.mode === 'manual' || raw.mode === 'auto') state.mode = raw.mode;
   }catch{}
 }
 function savePrefs(){
-  const qty = Math.max(0, Math.min(99, parseInt($('#opt_reserve_qty').value, 10) || 0));
-  $('#opt_reserve_qty').value = String(qty);
-  $('#opt_reserve_qty').disabled = !$('#opt_reserve').checked;
+  const qty = Math.max(0, Math.min(99, parseInt($('#optReserveQty').value, 10) || 0));
+  $('#optReserveQty').value = String(qty);
+  $('#optReserveQty').disabled = !$('#optReserve').checked;
   try{
     localStorage.setItem(PREF_KEY, JSON.stringify({
-      reserve: $('#opt_reserve').checked,
+      reserve: $('#optReserve').checked,
       reserveQty: qty,
-      reduceOnly: $('#opt_reduce_only').checked
+      reduceOnly: $('#optReduceOnly').checked,
+      mode: state.mode
     }));
   }catch{}
-  updateActiveSourceBanner();
+  updateRuleSummary();
 }
 function getCalcOptions(){
-  const reserveOn = $('#opt_reserve').checked;
-  const reserveQty = reserveOn ? Math.max(0, Math.min(99, parseInt($('#opt_reserve_qty').value, 10) || 0)) : 0;
-  const reduceOnly = $('#opt_reduce_only').checked;
+  const reserveOn = $('#optReserve').checked;
+  const reserveQty = reserveOn ? Math.max(0, Math.min(99, parseInt($('#optReserveQty').value, 10) || 0)) : 0;
+  const reduceOnly = $('#optReduceOnly').checked;
   return { reserveOn, reserveQty, reduceOnly };
 }
+function updateRuleSummary(){
+  const { reserveOn, reserveQty, reduceOnly } = getCalcOptions();
+  const parts = [reserveOn && reserveQty > 0 ? `หักสต๊อกสำรอง ${reserveQty} ชิ้น (POS - ${reserveQty})` : 'ใช้ยอด POS ดิบ (แบบเดิม)'];
+  if(reduceOnly) parts.push('ลดอย่างเดียว');
+  $('#ruleSummary').textContent = 'กติกา: ' + parts.join(' · ');
+}
+
 function getHistoryKey(pf){ return 'stock-updater-history-' + pf; }
-function loadPlatformHistory(pf){
+function loadHistory(pf){
   try{ return JSON.parse(localStorage.getItem(getHistoryKey(pf)) || '{}'); }catch{ return {}; }
 }
-function savePlatformHistory(pf, patch){
-  const next = { ...loadPlatformHistory(pf), ...patch };
+function saveHistory(pf, patch){
+  const next = { ...loadHistory(pf), ...patch };
   try{ localStorage.setItem(getHistoryKey(pf), JSON.stringify(next)); }catch{}
-  refreshUploadHistory();
+  refreshHistory();
 }
-function refreshUploadHistory(){
-  const pf = $('#platform').value;
+function refreshHistory(){
+  const pf = state.platform;
   const label = pf === 'tiktok' ? 'TikTok' : 'Shopee';
-  const h = loadPlatformHistory(pf);
+  const h = loadHistory(pf);
   const parts = [];
-  if(Number.isFinite(h.generatedAt)) parts.push(`สร้างไฟล์ ${label} ล่าสุด: ${fmtThaiTime(new Date(h.generatedAt))}`);
-  if(Number.isFinite(h.uploadedAt)) parts.push(`✓ ยืนยันอัปโหลดแล้ว: ${fmtThaiTime(new Date(h.uploadedAt))}`);
-  $('#upload_history').textContent = parts.join(' · ');
-  const btn = $('#btn_mark_uploaded');
+  if(Number.isFinite(h.generatedAt)) parts.push(`สร้างไฟล์ล่าสุด ${fmtThaiTime(new Date(h.generatedAt))}`);
+  if(Number.isFinite(h.uploadedAt)) parts.push(`อัปโหลดแล้ว ${fmtThaiTime(new Date(h.uploadedAt))}`);
+  $('#uploadHistory').textContent = parts.join(' · ') || `เตรียมไฟล์สำหรับอัปโหลดขึ้น ${label} Seller Centre`;
+  const btn = $('#btnMarkUploaded');
   btn.textContent = `✓ บันทึกว่าอัปโหลดขึ้น ${label} แล้ว`;
   btn.hidden = !Number.isFinite(h.generatedAt);
 }
 
-// ===== จำเทมเพลต .xlsx ของแต่ละแพลตฟอร์มไว้ในเครื่อง (IndexedDB) =====
+// ===== IndexedDB Templates =====
 function idb(){
   return new Promise((res, rej)=>{
     const rq = indexedDB.open('stock-updater', 1);
@@ -294,61 +615,70 @@ async function deleteTemplate(pf){
   });
 }
 
-async function refreshTemplateStatus(){
-  const pf = $('#platform').value;
-  const st = $('#tpl_status');
+async function refreshTemplateUI(){
+  const pf = state.platform;
+  const label = pf === 'tiktok' ? 'TikTok' : 'Shopee';
+  $('#tplPlatformName').textContent = label;
+  $('#workTitle').textContent = `อัปเดตสต๊อก ${label}`;
+  $('#btnRun').textContent = `สร้างไฟล์ ${label}_Updated.xlsx`;
+
   const picked = $('#xlsx').files[0];
   let saved = null;
-  try{ saved = await loadTemplate(pf); }catch(e){}
+  try{ saved = await loadTemplate(pf); }catch{}
+  state.templateSaved = saved;
+
+  const savedBox = $('#tplSavedBox');
+  const drop = $('#xlsxDrop');
+
   if(picked){
-    st.style.display = '';
-    st.className = 'status ok';
-    st.innerHTML = `📄 จะใช้ไฟล์ที่เลือกใหม่: <b>${escapeHtml(picked.name)}</b> (และบันทึกไว้ใช้ครั้งถัดไปเมื่ออัปเดตสำเร็จ)`;
+    savedBox.hidden = false;
+    $('#tplSavedName').textContent = picked.name;
+    $('#tplSavedMeta').textContent = 'ไฟล์ที่เลือกใหม่ (จะบันทึกไว้ใช้ครั้งถัดไปอัตโนมัติ)';
+    drop.hidden = true;
   }else if(saved){
-    const when = new Intl.DateTimeFormat('th-TH', {timeZone:'Asia/Bangkok', dateStyle:'medium', timeStyle:'short'}).format(new Date(saved.savedAt));
-    st.style.display = '';
-    st.className = 'status ok';
-    st.innerHTML = `💾 มีเทมเพลตที่บันทึกไว้: <b>${escapeHtml(saved.name)}</b> (บันทึกเมื่อ ${when}) — ไม่ต้องเลือกไฟล์ใหม่ถ้ารายการสินค้าไม่เปลี่ยน <button class="btn small" id="btn_del_tpl" style="margin-left:8px">🗑 ลบ</button>`;
-    $('#btn_del_tpl').addEventListener('click', async ()=>{ await deleteTemplate(pf); refreshTemplateStatus(); });
+    savedBox.hidden = false;
+    $('#tplSavedName').textContent = saved.name;
+    $('#tplSavedMeta').textContent = `บันทึกไว้แล้วเมื่อ ${fmtThaiTime(new Date(saved.savedAt))} · ไม่ต้องเลือกใหม่ถ้ารายการไม่เปลี่ยน`;
+    drop.hidden = true;
   }else{
-    st.style.display = '';
-    st.className = 'status warn';
-    st.innerHTML = `ยังไม่มีเทมเพลตที่บันทึกไว้สำหรับแพลตฟอร์มนี้ — กรุณาเลือกไฟล์ .xlsx`;
+    savedBox.hidden = true;
+    $('#xlsxDropTitle').textContent = `คลิกหรือลากไฟล์เทมเพลต ${label} (.xlsx) มาวางที่นี่`;
+    drop.hidden = false;
   }
-  refreshUploadHistory();
+  refreshHistory();
 }
 
-function updateActiveSourceBanner(){
-  const manualCsv = $('#loy').files[0];
-  const auto = window.__autoInventory;
-  const { reserveOn, reserveQty, reduceOnly } = getCalcOptions();
-  const ruleText = (reserveOn && reserveQty > 0 ? `หักสำรอง ${reserveQty} ชิ้น` : 'ยอด POS ดิบ (แบบเดิม)')
-    + (reduceOnly ? ' · ลดอย่างเดียว' : '');
-  const box = $('#active_source');
-  const csvStatus = $('#csv_status');
-  $('#btn_clear_csv').hidden = !manualCsv;
+function setMode(mode){
+  state.mode = mode;
+  $('#modeAuto').setAttribute('aria-pressed', String(mode === 'auto'));
+  $('#modeManual').setAttribute('aria-pressed', String(mode === 'manual'));
+  $('#panelAuto').hidden = mode !== 'auto';
+  $('#panelManual').hidden = mode !== 'manual';
+  savePrefs();
+}
 
-  if(manualCsv){
-    csvStatus.className = 'status ok';
-    csvStatus.textContent = `📄 เลือกไฟล์ CSV เองแล้ว: ${manualCsv.name} (ระบบจะใช้ไฟล์นี้แทนแบบอัตโนมัติ)`;
-    box.className = 'status ok';
-    box.textContent = `แหล่งข้อมูลที่จะใช้: 📄 ไฟล์ CSV ที่เลือกเอง (${manualCsv.name}) · โหมดคำนวณ: ${ruleText}`;
+function setPlatform(pf){
+  state.platform = pf;
+  $('#pfShopee').setAttribute('aria-pressed', String(pf === 'shopee'));
+  $('#pfTiktok').setAttribute('aria-pressed', String(pf === 'tiktok'));
+  $('#xlsx').value = '';
+  $('#runAlert').hidden = true;
+  $('#runSummary').hidden = true;
+  refreshTemplateUI();
+}
+
+function refreshCsvUI(){
+  const file = $('#loy').files[0];
+  if(file){
+    $('#csvDropTitle').textContent = `เลือกแล้ว: ${file.name}`;
+    $('#btnClearCsv').hidden = false;
   }else{
-    csvStatus.className = 'status';
-    csvStatus.textContent = 'ระบบอ่านไฟล์ในเบราว์เซอร์ ไม่อัปโหลด CSV ไปที่เซิร์ฟเวอร์ (หากเลือกไฟล์เอง ระบบจะใช้ไฟล์นี้แทนแบบอัตโนมัติทันที)';
-    if(auto.ready && auto.exportedAt){
-      const stale = Date.now() - auto.exportedAt.getTime() > 3600000;
-      box.className = stale ? 'status warn' : 'status ok';
-      box.textContent = `แหล่งข้อมูลที่จะใช้: ⚡ สต๊อกอัตโนมัติจาก Loyverse (ส่งออก ${fmtThaiTime(auto.exportedAt)}${stale ? ' · เก่ากว่า 1 ชม.' : ''}) · โหมดคำนวณ: ${ruleText}`;
-    }else{
-      box.className = 'status warn';
-      box.textContent = `ยังไม่ได้เลือกแหล่งสต๊อก — กด “เข้าสู่ระบบ Google” ด้านบนเพื่อดึงอัตโนมัติ หรือเลือกไฟล์ CSV เอง · โหมดคำนวณ: ${ruleText}`;
-    }
+    $('#csvDropTitle').textContent = 'คลิกหรือลากไฟล์ Loyverse (.csv) มาวางที่นี่';
+    $('#btnClearCsv').hidden = true;
   }
 }
-window.__updateActiveSourceBanner = updateActiveSourceBanner;
 
-// ===== Logic จับคู่ SKU และเขียนสต๊อกลง Excel =====
+// ===== Core Stock Parsing & Excel Update Logic =====
 async function readFileAsText(file){
   return new Promise((res, rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=rej; r.readAsText(file, 'utf-8'); });
 }
@@ -467,9 +797,16 @@ function updateSheet(sheet, pos, stockMap, invalidMap, opts){
 }
 
 let lastIssueText = '';
+function showAlert(msg, kind){
+  const el = $('#runAlert');
+  el.className = 'alert ' + kind;
+  el.textContent = msg;
+  el.hidden = false;
+}
+
 function renderRunSummary(pf, res, opts){
   const box = $('#runSummary');
-  const pills = $('#summaryPills');
+  const kpis = $('#summaryKpis');
   const issueBox = $('#xlsxIssueBox');
   const issueTitle = $('#xlsxIssueTitle');
   const issueList = $('#xlsxIssueList');
@@ -477,20 +814,23 @@ function renderRunSummary(pf, res, opts){
   const changesSummary = $('#changesSummary');
   const changesList = $('#changesList');
 
-  pills.replaceChildren();
-  const addPill = (text, cls='') => {
-    const s = document.createElement('span');
-    s.className = 'pill' + (cls ? ' ' + cls : '');
-    s.textContent = text;
-    pills.append(s);
+  kpis.replaceChildren();
+  const addKpi = (num, lbl, cls='') => {
+    const d = document.createElement('div');
+    d.className = 'kpi' + (cls ? ' ' + cls : '');
+    const n = document.createElement('div');
+    n.className = 'kpi-num';
+    n.textContent = fmt(num);
+    const l = document.createElement('div');
+    l.className = 'kpi-lbl';
+    l.textContent = lbl;
+    d.append(n, l);
+    kpis.append(d);
   };
-  addPill(`อัปเดต ${fmt(res.updated)} แถว`, 'ok');
-  if(res.decreased) addPill(`ลดลง ${fmt(res.decreased)}`, 'warn');
-  if(res.zeroed) addPill(`ปรับเป็น 0: ${fmt(res.zeroed)}`, 'err');
-  if(res.increased) addPill(`เพิ่มขึ้น ${fmt(res.increased)}`, 'ok');
-  if(res.held) addPill(`คงยอดเดิม (โหมดลดอย่างเดียว): ${fmt(res.held)}`);
-  if(res.unchanged) addPill(`เท่าเดิม ${fmt(res.unchanged)}`);
-  if(res.issues.length) addPill(`มีปัญหา ${fmt(res.issues.length)} SKU`, 'err');
+  addKpi(res.updated, 'แถวที่อัปเดต', 'ok');
+  addKpi(res.decreased, 'สต๊อกลดลง', res.decreased ? 'warn' : '');
+  addKpi(res.zeroed, 'ปรับเป็น 0', res.zeroed ? 'err' : '');
+  addKpi(res.issues.length, 'SKU มีปัญหา', res.issues.length ? 'err' : 'ok');
 
   issueList.replaceChildren();
   $('#xlsxIssueCopyResult').textContent = '';
@@ -499,12 +839,12 @@ function renderRunSummary(pf, res, opts){
     issueTitle.textContent = `SKU ในไฟล์ ${pfName} ที่ตรวจยอดไม่ได้ (${fmt(res.issues.length)} รายการ)`;
     for(const item of res.issues){
       const li = document.createElement('li');
-      li.className = 'skip-item';
+      li.className = 'sku-row';
       const skuEl = document.createElement('span');
-      skuEl.className = 'skip-sku';
-      skuEl.textContent = item.sku + (item.count > 1 ? ` (×${item.count} แถว)` : '');
+      skuEl.className = 'sku-code mono';
+      skuEl.textContent = item.sku + (item.count > 1 ? ` (×${item.count})` : '');
       const reasonEl = document.createElement('span');
-      reasonEl.className = 'skip-reason';
+      reasonEl.className = 'sku-note';
       reasonEl.textContent = item.reason;
       li.append(skuEl, reasonEl);
       issueList.append(li);
@@ -524,24 +864,23 @@ function renderRunSummary(pf, res, opts){
     changesSummary.textContent = `ดูรายการที่สต๊อกเปลี่ยน (${fmt(sorted.length)} แถว)`;
     for(const c of sorted.slice(0, 200)){
       const li = document.createElement('li');
-      li.className = 'change-item';
+      li.className = 'diff-row';
       const left = document.createElement('span');
-      left.className = 'skip-sku';
+      left.className = 'sku-code mono';
       left.textContent = c.sku;
       const right = document.createElement('span');
-      const prevTxt = c.prev === null ? 'เดิม —' : `เดิม ${fmt(c.prev)}`;
-      const reserveNote = opts.reserveOn && opts.reserveQty > 0 ? ` (POS ${fmt(c.pos)}, สำรอง ${opts.reserveQty})` : '';
-      right.textContent = `${prevTxt} → ใหม่ ${fmt(c.next)}${reserveNote}`;
-      if(c.dir === 'zero') right.className = 'err';
-      else if(c.dir === 'down') right.className = 'warn';
-      else if(c.dir === 'up') right.className = 'ok';
+      right.className = 'diff-val ' + c.dir;
+      const prevTxt = c.prev === null ? '—' : fmt(c.prev);
+      const reserveNote = opts.reserveOn && opts.reserveQty > 0 ? ` · POS ${fmt(c.pos)}` : '';
+      right.textContent = `${prevTxt} → ${fmt(c.next)}${reserveNote}`;
       li.append(left, right);
       changesList.append(li);
     }
     if(sorted.length > 200){
       const more = document.createElement('li');
-      more.className = 'muted';
-      more.textContent = `…แสดง 200 แถวแรกจากทั้งหมด ${fmt(sorted.length)} แถว`;
+      more.className = 'diff-row';
+      more.style.color = 'var(--muted)';
+      more.textContent = `แสดง 200 แถวแรกจากทั้งหมด ${fmt(sorted.length)} แถว`;
       changesList.append(more);
     }
     changesDetails.hidden = false;
@@ -551,103 +890,127 @@ function renderRunSummary(pf, res, opts){
   box.hidden = false;
 }
 
-$('#btn_copy_issues').addEventListener('click', async ()=>{
-  if(!lastIssueText) return;
-  try{
-    await navigator.clipboard.writeText(lastIssueText);
-    $('#xlsxIssueCopyResult').textContent = 'คัดลอกรายชื่อ SKU ที่มีปัญหาแล้ว';
-  }catch{
-    $('#xlsxIssueCopyResult').textContent = lastIssueText;
-  }
-});
-
-$('#btn_mark_uploaded').addEventListener('click', ()=>{
-  savePlatformHistory($('#platform').value, { uploadedAt: Date.now() });
-});
-
-// ===== รัน =====
 async function run(){
-  logEl.innerHTML='';
+  const btn = $('#btnRun');
+  if(btn.disabled) return;
+  btn.disabled = true;
+  $('#runAlert').hidden = true;
   $('#runSummary').hidden = true;
-  const pf = $('#platform').value;
-  const skuHeader = (pf==='tiktok') ? 'SKU ของผู้ขาย' : 'Parent SKU';
-  const qtyHeader = (pf==='tiktok') ? 'ปริมาณ' : 'คลัง';
+
+  const pf = state.platform;
+  const label = pf === 'tiktok' ? 'TikTok' : 'Shopee';
+  const skuHeader = pf === 'tiktok' ? 'SKU ของผู้ขาย' : 'Parent SKU';
+  const qtyHeader = pf === 'tiktok' ? 'ปริมาณ' : 'คลัง';
   const opts = getCalcOptions();
 
   try{
-    const manualCsv = $('#loy').files[0];
     let parsed;
-    if(manualCsv){
-      log(`📤 กำลังอ่านไฟล์ CSV ที่เลือกเอง: ${manualCsv.name}`);
+    if(state.mode === 'manual'){
+      const manualCsv = $('#loy').files[0];
+      if(!manualCsv) throw new Error('กรุณาเลือกไฟล์ Loyverse (.csv) ในขั้นตอนที่ 1 ก่อน');
       parsed = await buildLoyverseMap(await readFileAsText(manualCsv));
-    }else if(window.__autoInventory.ready && window.__autoInventory.csv){
-      const when = window.__autoInventory.exportedAt ? fmtThaiTime(window.__autoInventory.exportedAt) : '';
-      log(`⚡ ใช้สต๊อกอัตโนมัติจาก Loyverse (ส่งออก ${when})`);
-      parsed = window.__autoInventory.parsed || await buildLoyverseMap(window.__autoInventory.csv);
     }else{
-      throw new Error('กรุณากด “เข้าสู่ระบบ Google” เพื่อดึงสต๊อกอัตโนมัติ หรือเลือกไฟล์สต๊อก Loyverse (.csv) ก่อน');
+      if(!window.__autoInventory.ready || !window.__autoInventory.csv){
+        throw new Error('ยังไม่ได้เชื่อมต่อสต๊อกอัตโนมัติ — กด “เข้าสู่ระบบ Google” หรือสลับไปแท็บ “ไฟล์ CSV เอง”');
+      }
+      parsed = window.__autoInventory.parsed || await buildLoyverseMap(window.__autoInventory.csv);
     }
 
-    const {map, invalidMap, rows, stockCol, blank, invalid, duplicates, noSku} = parsed;
-    log(`✅ Loyverse: ${fmt(rows)} แถว • ใช้คอลัมน์ ${stockCol} • ${opts.reserveOn && opts.reserveQty > 0 ? 'หักสำรอง ' + opts.reserveQty + ' ชิ้น' : 'ยอด POS ดิบ'}${opts.reduceOnly ? ' • ลดอย่างเดียว' : ''}`);
-    if(blank || invalid || duplicates || noSku) log(`⚠️ ข้ามยอดว่าง ${fmt(blank)} แถว • ยอดไม่ถูกต้อง ${fmt(invalid)} แถว • SKU ซ้ำ ${fmt(duplicates)} รหัส • ไม่มี SKU ${fmt(noSku)} แถว`, 'warn');
-    if(!map.size) throw new Error('ไม่มียอดที่ปลอดภัยให้อัปเดตจากข้อมูลนี้');
+    const {map, invalidMap} = parsed;
+    if(!map.size) throw new Error('ไม่มียอดที่ปลอดภัยให้อัปเดตจากข้อมูล Loyverse นี้');
 
-    // 2) แหล่งเทมเพลต: ไฟล์ที่เลือกใหม่ > เทมเพลตที่บันทึกไว้
     let ab, tplName, pickedNew = false;
     const manualXlsx = $('#xlsx').files[0];
     if(manualXlsx){
-      ab = await manualXlsx.arrayBuffer(); tplName = manualXlsx.name; pickedNew = true;
-      log(`📥 ใช้เทมเพลตที่เลือกใหม่: <span class="mono">${tplName}</span>`);
+      ab = await manualXlsx.arrayBuffer();
+      tplName = manualXlsx.name;
+      pickedNew = true;
     }else{
       const saved = await loadTemplate(pf);
-      if(!saved){ log('❗ กรุณาเลือกไฟล์เทมเพลต .xlsx (ยังไม่มีเทมเพลตที่บันทึกไว้สำหรับแพลตฟอร์มนี้)', 'err'); return; }
-      ab = saved.buf; tplName = saved.name;
-      log(`💾 ใช้เทมเพลตที่บันทึกไว้: <span class="mono">${tplName}</span>`);
+      if(!saved) throw new Error(`กรุณาเลือกไฟล์เทมเพลต ${label} (.xlsx) ในขั้นตอนที่ 2 ก่อน`);
+      ab = saved.buf;
+      tplName = saved.name;
     }
 
-    log('📖 เปิดไฟล์ Excel (.xlsx)...');
     const wb = await XlsxPopulate.fromDataAsync(ab);
-
-    let chosen=null, sheetName='';
-    wb.sheets().some(sh=>{ const p=findHeaderRowAndCols(sh, skuHeader, qtyHeader); if(p){ chosen={sh,p}; sheetName=sh.name(); return true; } return false; });
-    if(!chosen) { log(`❌ ไม่พบหัวคอลัมน์ในไฟล์ .xlsx (SKU='${skuHeader}', QTY='${qtyHeader}')`, 'err'); return; }
+    let chosen = null, sheetName = '';
+    wb.sheets().some(sh=>{
+      const p = findHeaderRowAndCols(sh, skuHeader, qtyHeader);
+      if(p){ chosen = {sh, p}; sheetName = sh.name(); return true; }
+      return false;
+    });
+    if(!chosen) throw new Error(`ไม่พบคอลัมน์ "${skuHeader}" และ "${qtyHeader}" ในไฟล์ ${tplName}`);
 
     const res = updateSheet(chosen.sh, chosen.p, map, invalidMap, opts);
-    if(!res.matched) throw new Error('ไม่พบ SKU ที่ตรงกันและมียอดถูกต้อง จึงไม่สร้างไฟล์ผลลัพธ์');
-    const outName = (pf==='tiktok') ? 'TikTok_Updated.xlsx' : 'Shopee_Updated.xlsx';
-    const blob = await wb.outputAsync('blob');
-    const url = URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=outName; a.click(); setTimeout(()=>URL.revokeObjectURL(url), 12000);
+    if(!res.matched) throw new Error('ไม่พบ SKU ที่ตรงกันในไฟล์เทมเพลต จึงไม่ได้สร้างไฟล์');
 
-    // อัปเดตสำเร็จ → บันทึกเทมเพลตที่เลือกใหม่ไว้ใช้ครั้งถัดไป
+    const outName = `${label}_Updated.xlsx`;
+    const blob = await wb.outputAsync('blob');
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = outName; a.click();
+    setTimeout(()=>URL.revokeObjectURL(url), 12000);
+
     if(pickedNew){
-      try{ await saveTemplate(pf, tplName, ab); log('💾 บันทึกเทมเพลตนี้ไว้ใช้ครั้งถัดไปแล้ว'); refreshTemplateStatus(); }
-      catch(e){ log('⚠️ บันทึกเทมเพลตไว้ใช้ครั้งถัดไปไม่สำเร็จ (ไม่กระทบไฟล์ผลลัพธ์)', 'warn'); }
+      try{ await saveTemplate(pf, tplName, ab); $('#xlsx').value = ''; await refreshTemplateUI(); }catch{}
     }
 
-    savePlatformHistory(pf, { generatedAt: Date.now() });
+    saveHistory(pf, { generatedAt: Date.now() });
+    showAlert(`ดาวน์โหลด ${outName} สำเร็จ (ชีต ${sheetName}) — นำไปอัปโหลดใน ${label} Seller Centre ได้เลย`, 'ok');
     renderRunSummary(pf, res, opts);
-    log(`🎉 เสร็จสิ้น • ชีต: <b>${sheetName}</b> • อัปเดต <b>${fmt(res.updated)}</b> แถว • พบตรงกัน <b>${fmt(res.matched)}</b> • ช่อง SKU ว่าง <b>${fmt(res.blanks)}</b>`);
   }catch(err){
-    console.error(err); log(`❌ เกิดข้อผิดพลาด: <span class="mono">${err && err.message ? err.message : err}</span>`, 'err');
+    console.error(err);
+    showAlert(err && err.message ? err.message : String(err), 'err');
+  }finally{
+    btn.disabled = false;
   }
 }
 
-$('#btn_run').addEventListener('click', run);
-$('#platform').addEventListener('change', refreshTemplateStatus);
-$('#xlsx').addEventListener('change', refreshTemplateStatus);
-$('#loy').addEventListener('change', updateActiveSourceBanner);
-$('#btn_clear_csv').addEventListener('click', ()=>{ $('#loy').value=''; updateActiveSourceBanner(); });
-$('#opt_reserve').addEventListener('change', savePrefs);
-$('#opt_reserve_qty').addEventListener('change', savePrefs);
-$('#opt_reduce_only').addEventListener('change', savePrefs);
+// Drag visual highlight
+for(const id of ['csvDrop', 'xlsxDrop']){
+  const el = $('#' + id);
+  el.addEventListener('dragover', ()=>el.classList.add('drag'));
+  el.addEventListener('dragleave', ()=>el.classList.remove('drag'));
+  el.addEventListener('drop', ()=>el.classList.remove('drag'));
+}
+
+$('#pfShopee').onclick = ()=>setPlatform('shopee');
+$('#pfTiktok').onclick = ()=>setPlatform('tiktok');
+$('#modeAuto').onclick = ()=>setMode('auto');
+$('#modeManual').onclick = ()=>setMode('manual');
+$('#loy').onchange = refreshCsvUI;
+$('#btnClearCsv').onclick = ()=>{ $('#loy').value=''; refreshCsvUI(); };
+$('#xlsx').onchange = refreshTemplateUI;
+$('#btnChangeTpl').onclick = ()=>$('#xlsx').click();
+$('#btnDelTpl').onclick = async ()=>{ await deleteTemplate(state.platform); $('#xlsx').value=''; refreshTemplateUI(); };
+$('#btnRun').onclick = run;
+$('#btnMarkUploaded').onclick = ()=>saveHistory(state.platform, { uploadedAt: Date.now() });
+$('#btnToggleOpts').onclick = ()=>{
+  const drawer = $('#optsDrawer');
+  const open = drawer.hidden;
+  drawer.hidden = !open;
+  $('#btnToggleOpts').setAttribute('aria-expanded', String(open));
+  $('#btnToggleOpts').textContent = open ? 'ตั้งค่า ▴' : 'ตั้งค่า ▾';
+};
+$('#optReserve').onchange = savePrefs;
+$('#optReserveQty').onchange = savePrefs;
+$('#optReduceOnly').onchange = savePrefs;
+$('#btnCopyIssues').onclick = async ()=>{
+  if(!lastIssueText) return;
+  try{
+    await navigator.clipboard.writeText(lastIssueText);
+    $('#xlsxIssueCopyResult').textContent = 'คัดลอกแล้ว';
+  }catch{ $('#xlsxIssueCopyResult').textContent = lastIssueText; }
+};
 
 loadPrefs();
+setMode(state.mode);
 savePrefs();
-refreshTemplateStatus();
+refreshCsvUI();
+refreshTemplateUI();
 </script>
 
-<!-- สคริปต์เชื่อมต่อสต๊อกอัตโนมัติจาก Firebase (เดียวกับเว็บสั่งซื้อ / คำนวณต้นทุน) -->
+<!-- Firebase Auto-Inventory Adapter -->
 <script>
 (()=>{
   const config = {
@@ -659,60 +1022,68 @@ refreshTemplateStatus();
   };
   const base = 'https://www.gstatic.com/firebasejs/11.6.1/';
   const supported = location.protocol === 'https:' || location.hostname === 'localhost';
-  const statusEl = document.getElementById('auto_status');
-  const loginBtn = document.getElementById('auto_login');
-  const refreshBtn = document.getElementById('auto_refresh');
-  const logoutBtn = document.getElementById('auto_logout');
 
-  function setStatus(text, cls=''){
-    statusEl.className = 'status' + (cls ? ' ' + cls : '');
-    statusEl.textContent = text;
+  const box = document.getElementById('autoBox');
+  const dot = document.getElementById('autoDot');
+  const title = document.getElementById('autoTitle');
+  const sub = document.getElementById('autoSub');
+  const loginBtn = document.getElementById('autoLoginBtn');
+  const refreshBtn = document.getElementById('autoRefreshBtn');
+  const topLogin = document.getElementById('topLogin');
+  const topLogout = document.getElementById('topLogout');
+  const acctPill = document.getElementById('acctPill');
+  const acctDot = document.getElementById('acctDot');
+  const acctEmail = document.getElementById('acctEmail');
+
+  function setAutoUI(tone, t, s){
+    box.className = 'info-box' + (tone ? ' ' + tone : '');
+    dot.className = 'dot' + (tone ? ' ' + tone : '');
+    acctDot.className = 'dot' + (tone ? ' ' + tone : '');
+    title.textContent = t;
+    sub.textContent = s;
   }
   function clearAuto(){
     window.__autoInventory = { ready:false, csv:'', exportedAt:null, sourcePath:'', email:'', parsed:null };
-    window.__updateActiveSourceBanner();
   }
 
   if(!supported){
+    topLogin.hidden = true;
     loginBtn.hidden = true;
-    setStatus('เปิดไฟล์แบบออฟไลน์ (file://) — ใช้แบบเลือกไฟล์ CSV ด้านล่างได้ตามปกติ', 'warn');
+    setAutoUI('warn', 'โหมดออฟไลน์ไม่รองรับการดึงอัตโนมัติ', 'สลับไปแท็บ “ไฟล์ CSV เอง” เพื่อใช้งานแบบเดิมได้ตามปกติ');
     return;
   }
 
   let authApi, dbApi, auth, db, unsub, reqSeq = 0;
-
-  function stopSub(){
-    reqSeq++;
-    unsub?.();
-    unsub = undefined;
-  }
+  function stopSub(){ reqSeq++; unsub?.(); unsub = undefined; }
 
   function subscribePath(uid, email, path, fallbackPath){
     stopSub();
     const myReq = reqSeq;
     const isCurrent = () => reqSeq === myReq && auth.currentUser?.uid === uid;
-    setStatus(`กำลังดึงสต๊อกล่าสุด (${email || 'Google'})…`);
+    setAutoUI('busy', 'กำลังโหลดสต๊อก Loyverse ล่าสุด…', email);
     unsub = dbApi.onValue(dbApi.ref(db, path), async snapshot => {
       if(!isCurrent()) return;
       const record = snapshot.val();
       const date = new Date(record?.exportedAt);
       if(typeof record?.csv !== 'string' || !record.csv.trim() || !Number.isFinite(date.getTime())){
         clearAuto();
-        setStatus('ข้อมูลสต๊อกอัตโนมัติยังไม่พร้อมใช้งาน — เลือกไฟล์ CSV ด้านล่างแทนได้', 'warn');
+        setAutoUI('warn', 'ยังไม่มีข้อมูลสต๊อกอัตโนมัติ', 'ลองกดอัปเดตอีกครั้ง หรือสลับไปใช้ไฟล์ CSV เอง');
         return;
       }
       try{
         const parsed = await window.__buildLoyverseMap(record.csv);
         if(!isCurrent()) return;
         window.__autoInventory = { ready:true, csv:record.csv, exportedAt:date, sourcePath:path, email, parsed };
-        const ageMin = Math.round((Date.now() - date.getTime()) / 60000);
-        const stale = ageMin > 60;
+        const stale = (Date.now() - date.getTime()) > 3600000;
         const when = new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(date)+' น.';
-        setStatus(`✅ พร้อมใช้ (${email}) · ${new Intl.NumberFormat('th-TH').format(parsed.map.size)} SKU · อัปเดต ${when}${stale ? ' (เก่ากว่า 1 ชม.)' : ''}`, stale ? 'warn' : 'ok');
-        window.__updateActiveSourceBanner();
+        setAutoUI(
+          stale ? 'warn' : 'ok',
+          `พร้อมใช้งาน · ${new Intl.NumberFormat('th-TH').format(parsed.map.size)} SKU`,
+          `สต๊อกรอบ ${when}${stale ? ' (เก่ากว่า 1 ชม.)' : ' · สดใหม่'}`
+        );
       }catch{
         clearAuto();
-        setStatus('อ่านข้อมูลสต๊อกอัตโนมัติไม่สำเร็จ — เลือกไฟล์ CSV ด้านล่างแทนได้', 'err');
+        setAutoUI('err', 'อ่านข้อมูลสต๊อกอัตโนมัติไม่สำเร็จ', 'สลับไปใช้ไฟล์ CSV เองแทนได้');
       }
     }, error => {
       if(!isCurrent()) return;
@@ -724,9 +1095,9 @@ refreshTemplateStatus();
       stopSub();
       clearAuto();
       if(denied){
-        setStatus(`บัญชี ${email || 'นี้'} ยังไม่มีสิทธิ์อ่านสต๊อกอัตโนมัติ (เพิ่มสิทธิ์ได้ที่เว็บสั่งซื้อ Low-stock หรือแจ้งเจ้าของร้าน) — ใช้แบบเลือกไฟล์ CSV ด้านล่างแทนได้`, 'warn');
+        setAutoUI('warn', 'บัญชีนี้ยังไม่มีสิทธิ์อ่านสต๊อกอัตโนมัติ', `เพิ่มอีเมล ${email} ในเว็บสั่งซื้อ (Low-stock) หรือสลับไปใช้ไฟล์ CSV เอง`);
       }else{
-        setStatus('โหลดสต๊อกอัตโนมัติไม่สำเร็จ กด “รีเฟรชสต๊อก” หรือเลือกไฟล์ CSV ด้านล่างแทน', 'err');
+        setAutoUI('err', 'เชื่อมต่อสต๊อกไม่สำเร็จ', 'กด “อัปเดต” เพื่อลองใหม่ หรือใช้ไฟล์ CSV เอง');
       }
     });
   }
@@ -743,148 +1114,179 @@ refreshTemplateStatus();
       auth = authApi.getAuth(app);
       db = dbApi.getDatabase(app);
 
-      loginBtn.onclick = async () => {
-        loginBtn.disabled = true;
+      const doLogin = async () => {
+        loginBtn.disabled = true; topLogin.disabled = true;
         try{
           await authApi.signInWithPopup(auth, new authApi.GoogleAuthProvider());
         }catch{
-          setStatus('เข้าสู่ระบบ Google ไม่สำเร็จ (ตรวจสอบว่าไม่ได้บล็อกป๊อปอัป) หรือใช้แบบเลือกไฟล์ CSV ด้านล่างแทน', 'warn');
+          setAutoUI('warn', 'เข้าสู่ระบบไม่สำเร็จ', 'ตรวจสอบว่าไม่ได้บล็อกป๊อปอัป หรือใช้แท็บ “ไฟล์ CSV เอง”');
         }finally{
-          loginBtn.disabled = false;
+          loginBtn.disabled = false; topLogin.disabled = false;
         }
       };
+      loginBtn.onclick = doLogin;
+      topLogin.onclick = doLogin;
       refreshBtn.onclick = () => {
         const u = auth.currentUser;
         if(u) subscribePath(u.uid, u.email || '', 'orderBuilder/latest', 'inventory/latest');
       };
-      logoutBtn.onclick = async () => {
-        stopSub();
-        clearAuto();
+      topLogout.onclick = async () => {
+        stopSub(); clearAuto();
         try{ await authApi.signOut(auth); }catch{}
       };
 
       authApi.onAuthStateChanged(auth, user => {
-        stopSub();
-        clearAuto();
+        stopSub(); clearAuto();
         if(user){
+          const email = user.email || 'Google';
+          topLogin.hidden = true;
+          topLogout.hidden = false;
+          acctPill.hidden = false;
+          acctEmail.textContent = email;
           loginBtn.hidden = true;
           refreshBtn.hidden = false;
-          logoutBtn.hidden = false;
-          subscribePath(user.uid, user.email || '', 'orderBuilder/latest', 'inventory/latest');
+          subscribePath(user.uid, email, 'orderBuilder/latest', 'inventory/latest');
         }else{
+          topLogin.hidden = false;
+          topLogout.hidden = true;
+          acctPill.hidden = true;
           loginBtn.hidden = false;
           refreshBtn.hidden = true;
-          logoutBtn.hidden = true;
-          setStatus('กด “เข้าสู่ระบบ Google” เพื่อดึงสต๊อก Loyverse อัตโนมัติ (ใช้บัญชีเดียวกับเว็บสั่งซื้อ / คำนวณต้นทุน)');
+          setAutoUI('', 'ยังไม่ได้เข้าสู่ระบบ Google', 'ล็อกอินครั้งเดียวเพื่อดึงสต๊อก Loyverse อัตโนมัติ (ไม่ต้องโหลด CSV)');
         }
       });
     }catch{
+      topLogin.hidden = true;
       loginBtn.hidden = true;
-      setStatus('เชื่อมต่อระบบดึงสต๊อกอัตโนมัติไม่ได้ — เลือกไฟล์ CSV ด้านล่างได้ตามปกติ', 'warn');
+      setAutoUI('warn', 'โหลดระบบอัตโนมัติไม่สำเร็จ', 'สลับไปแท็บ “ไฟล์ CSV เอง” เพื่อใช้งานแบบเดิมได้ทันที');
     }
   }
   init();
 })();
 </script>
 
-<!-- สคริปต์สถานะ TikTok Shop + สุ่มตรวจ 3 SKU -->
+<!-- TikTok Health Monitor + 3-SKU Spot Check -->
 <script>
 (()=>{
-  const get=id=>document.getElementById(id)
-  const states={
-    starting:['busy','รอรอบแรกของวัน','ระบบกำลังรอข้อมูลรอบเปิดร้าน'],
-    ok:['ok','✓ ระบบปกติ','ทำงาน Shopee ต่อได้เลย'],
-    review:['warn','! แจ้งเจ้าของร้าน','ระบบทำงานแล้ว แต่มีสินค้าบางรายการที่ตรวจยอดไม่ได้'],
-    pending:['busy','กำลังอัปเดต','ทำงาน Shopee ต่อได้เลย หน้านี้จะตรวจให้อัตโนมัติ'],
-    error:['err','! แจ้งเจ้าของร้านทันที','อัปเดตไม่สำเร็จ อาจปรับยอดได้เพียงบางส่วน'],
-    stale:['err','! แจ้งเจ้าของร้านทันที','ไม่มีข้อมูลใหม่เกิน 1 ชั่วโมง'],
-    off:['quiet','พักตามเวลา','ระบบจะตรวจอีกครั้งในรอบถัดไป'],
-    offline:['err','! ตรวจการเชื่อมต่อ','ดูสถานะไม่ได้ ลองกดดูอีกครั้ง ถ้ายังไม่ได้ให้แจ้งเจ้าของร้าน']
-  }
-  const refresh=get('refreshStock'), report=get('reportStock'), skippedBox=get('skippedBox'), skippedTitle=get('skippedTitle'), skippedList=get('skippedList')
-  let message=''
-  report.onclick=async()=>{
-    const text=message
+  const get = id => document.getElementById(id);
+  const states = {
+    starting:['busy','รอรอบเปิดร้าน','ระบบกำลังรอข้อมูลรอบแรกของวัน'],
+    ok:['ok','✓ ปกติ','ระบบตัดสต๊อก TikTok ทำงานปกติ ทำงาน Shopee ต่อได้เลย'],
+    review:['warn','ต้องตรวจสอบ','ระบบทำงานแล้ว แต่มีสินค้าบางรายการที่ตรวจยอดไม่ได้'],
+    pending:['busy','กำลังอัปเดต','กำลังปรับสต๊อกอยู่ หน้านี้จะตรวจให้อัตโนมัติ'],
+    error:['err','อัปเดตไม่สำเร็จ','แจ้งเจ้าของร้านทันที อาจปรับยอดได้เพียงบางส่วน'],
+    stale:['err','ไม่มีข้อมูลใหม่','ไม่มีข้อมูลอัปเดตเกิน 1 ชั่วโมง แจ้งเจ้าของร้านทันที'],
+    off:['quiet','พักนอกเวลา','ระบบจะทำงานอีกครั้งในช่วงเวลาเปิดร้าน'],
+    offline:['err','เชื่อมต่อไม่ได้','ดูสถานะไม่ได้ ลองกดรีเฟรชอีกครั้ง']
+  };
+  const refresh = get('refreshStock'), report = get('reportStock'), skippedBox = get('skippedBox'), skippedTitle = get('skippedTitle'), skippedList = get('skippedList');
+  let message = '';
+
+  report.onclick = async () => {
     try{
-      await navigator.clipboard.writeText(text)
-      get('copyResult').textContent='คัดลอกแล้ว วางในแชตเจ้าของร้านได้เลย'
-    }catch{get('copyResult').textContent=text}
-  }
+      await navigator.clipboard.writeText(message);
+      get('copyResult').textContent = 'คัดลอกข้อความแล้ว วางในแชตเจ้าของร้านได้เลย';
+    }catch{ get('copyResult').textContent = message; }
+  };
+
   async function check(){
-    if(refresh.disabled)return
-    refresh.disabled=true
-    let state='offline',time='',items=[]
-    const ctrl=new AbortController(), timer=setTimeout(()=>ctrl.abort(),10000)
+    if(refresh.disabled) return;
+    refresh.disabled = true;
+    let state = 'offline', time = '', items = [];
+    const ctrl = new AbortController(), timer = setTimeout(()=>ctrl.abort(), 10000);
     try{
-      const res=await fetch('https://mamee-stock-preview.tiktok-preview.workers.dev/staff-status',
-        {cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl.signal})
-      if(!res.ok)throw Error()
-      const {status,at,skipped}=await res.json()
-      if(!Object.hasOwn(states,status)||(!at&&['ok','review','pending'].includes(status)))throw Error()
-      if(Number.isFinite(at))time='ข้อมูลรอบ '+new Date(at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' น.'
-      if(Array.isArray(skipped))items=skipped.filter(x=>x&&typeof x==='object').map(x=>({sku:String(x.sku??'').trim(),status:String(x.status??'').trim()}))
-      state=status
-    }catch{}finally{clearTimeout(timer)}
-    const [color,label,reason]=states[state]
-    get('health').dataset.color=color
-    get('staffHealth').textContent=label
-    get('staffReason').textContent=reason
-    get('staffTime').textContent=time
-    skippedList.replaceChildren()
+      const res = await fetch('https://mamee-stock-preview.tiktok-preview.workers.dev/staff-status',
+        {cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl.signal});
+      if(!res.ok) throw Error();
+      const {status, at, skipped} = await res.json();
+      if(!Object.hasOwn(states, status) || (!at && ['ok','review','pending'].includes(status))) throw Error();
+      if(Number.isFinite(at)) time = '· รอบ ' + new Date(at).toLocaleString('th-TH',{timeZone:'Asia/Bangkok',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) + ' น.';
+      if(Array.isArray(skipped)) items = skipped.filter(x=>x&&typeof x==='object').map(x=>({sku:String(x.sku??'').trim(),status:String(x.status??'').trim()}));
+      state = status;
+    }catch{}finally{ clearTimeout(timer); }
+
+    const [tone, label, reason] = states[state];
+    get('health').dataset.tone = tone;
+    get('staffHealth').textContent = state === 'review' && items.length ? `พบ ${items.length} SKU มีปัญหา` : label;
+    get('staffReason').textContent = reason;
+    get('staffTime').textContent = time;
+
+    skippedList.replaceChildren();
     if(items.length){
-      skippedTitle.textContent=(state==='off'?'รายการที่ตรวจยอดไม่ได้จากรอบล่าสุด (':'รายการที่ตรวจยอดไม่ได้ (')+items.length+' รายการ)'
+      skippedTitle.textContent = (state === 'off' ? 'รายการที่ตรวจยอดไม่ได้จากรอบล่าสุด (' : 'รายการที่ตรวจยอดไม่ได้ (') + items.length + ' รายการ)';
       for(const item of items){
-        const li=document.createElement('li')
-        li.className='skip-item'
-        const skuEl=document.createElement('span')
-        skuEl.className='skip-sku'
-        skuEl.textContent=item.sku||'(ไม่มี SKU)'
-        const reasonEl=document.createElement('span')
-        reasonEl.className='skip-reason'
-        reasonEl.textContent=item.status||'ตรวจยอดไม่ได้'
-        li.append(skuEl,reasonEl)
-        skippedList.append(li)
+        const li = document.createElement('li');
+        li.className = 'sku-row';
+        const skuEl = document.createElement('span');
+        skuEl.className = 'sku-code mono';
+        skuEl.textContent = item.sku || '(ไม่มี SKU)';
+        const reasonEl = document.createElement('span');
+        reasonEl.className = 'sku-note';
+        reasonEl.textContent = item.status || 'ตรวจยอดไม่ได้';
+        li.append(skuEl, reasonEl);
+        skippedList.append(li);
       }
-      skippedBox.hidden=false
+      skippedBox.hidden = false;
     }else{
-      skippedBox.hidden=true
+      skippedBox.hidden = true;
     }
-    report.hidden=!['err','warn'].includes(color)
-    let next='พี่คะ ช่วยดูสต๊อก TikTok ให้หน่อยค่ะ หน้า Stock-Updater ขึ้นว่า “'+reason+'” '+time
-    if(items.length)next+='\nรายการที่มีปัญหา ('+items.length+' รายการ):\n'+items.map(x=>'- '+(x.sku||'(ไม่มี SKU)')+': '+(x.status||'ตรวจยอดไม่ได้')).join('\n')
-    if(next!==message)get('copyResult').textContent=''
-    message=next
-    refresh.disabled=false
+
+    report.hidden = !['err','warn'].includes(tone);
+    let next = 'พี่คะ ช่วยดูสต๊อก TikTok ให้หน่อยค่ะ หน้า Stock-Updater ขึ้นว่า “' + reason + '” ' + time.replace(/^·\s*/, '');
+    if(items.length) next += '\nรายการที่มีปัญหา (' + items.length + ' รายการ):\n' + items.map(x=>'- '+(x.sku||'(ไม่มี SKU)')+': '+(x.status||'ตรวจยอดไม่ได้')).join('\n');
+    if(next !== message) get('copyResult').textContent = '';
+    message = next;
+    refresh.disabled = false;
   }
-  refresh.onclick=check
-  check()
-  setInterval(()=>{if(!document.hidden)check()},60000)
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()})
-  const input=get('loy'),out=get('samples')
-  input.addEventListener('change',()=>out.textContent='')
-  get('sampleStock').onclick=async()=>{
-    const file=input.files[0]
-    let map = null
+
+  refresh.onclick = check;
+  check();
+  setInterval(()=>{ if(!document.hidden) check(); }, 60000);
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) check(); });
+
+  const input = get('loy'), out = get('samples');
+  input.addEventListener('change', ()=>out.replaceChildren());
+  get('sampleStock').onclick = async () => {
+    const file = input.files[0];
+    out.replaceChildren();
+    let map = null;
     try{
       if(file){
-        const parsed = await buildLoyverseMap(await readFileAsText(file))
-        if(input.files[0]!==file)return
-        map = parsed.map
+        const parsed = await buildLoyverseMap(await readFileAsText(file));
+        if(input.files[0] !== file) return;
+        map = parsed.map;
       }else if(window.__autoInventory.ready && window.__autoInventory.parsed){
-        map = window.__autoInventory.parsed.map
+        map = window.__autoInventory.parsed.map;
       }else{
-        out.textContent='เข้าสู่ระบบ Google หรือเลือกไฟล์ CSV ก่อนสุ่ม'
-        return
+        const d = document.createElement('div');
+        d.style.color = 'var(--muted)';
+        d.textContent = 'เข้าสู่ระบบ Google หรือเลือกไฟล์ CSV ก่อนสุ่ม';
+        out.append(d);
+        return;
       }
-      const pool=[...map], lines=[]
-      while(pool.length && lines.length<3){
-        const [[sku,n]]=pool.splice(Math.floor(Math.random()*pool.length),1)
-        lines.push(sku+'  ·  POS '+n+'  ·  เพดาน '+Math.max(0,n-2)+' ชิ้น')
+      const pool = [...map];
+      let shown = 0;
+      while(pool.length && shown < 3){
+        const [[sku, n]] = pool.splice(Math.floor(Math.random() * pool.length), 1);
+        const row = document.createElement('div');
+        row.className = 'sample-line';
+        const left = document.createElement('span');
+        left.className = 'sku-code mono';
+        left.textContent = sku;
+        const right = document.createElement('span');
+        right.textContent = `POS ${n} · เพดาน ${Math.max(0, n - 2)} ชิ้น`;
+        row.append(left, right);
+        out.append(row);
+        shown++;
       }
-      out.textContent=lines.join('\n')||'ไม่พบ SKU ที่มียอดถูกต้อง'
-    }catch{out.textContent='อ่านไม่ได้ โปรดตรวจไฟล์ Loyverse CSV'}
-  }
-})()
+    }catch{
+      const d = document.createElement('div');
+      d.style.color = 'var(--err)';
+      d.textContent = 'อ่านไม่ได้ โปรดตรวจไฟล์ Loyverse CSV';
+      out.append(d);
+    }
+  };
+})();
 </script>
 </body>
 </html>
